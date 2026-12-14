@@ -118,3 +118,63 @@ def test_location_and_pay_boundaries():
     assert salary({"pay_input_ranges": [pay]}) == (15, 20.5, "USD", "unknown")
     assert salary({"pay_input_ranges": [pay | {"title": "Hourly rate"}]})[-1] == "hourly"
     assert salary({"pay_input_ranges": [pay, pay]})[0] is None
+
+
+def test_detail_recheck_and_naive_deadline_not_partial(monkeypatch):
+    monkeypatch.setattr("app.greenhouse.BOARDS", ("fixture",))
+    row = entry(1, 1) | {"application_deadline": "2099-12-31"}
+
+    def handler(request):
+        if request.url.path.endswith("/jobs"):
+            return httpx.Response(200, json={"jobs": [row]})
+        # Detail location changed to another city after index fetch; not an HTTP failure.
+        return httpx.Response(
+            200, json=row | {"location": {"name": "London, UK"}, "content": "SQL"}
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        tool = make_tool(Settings(_env_file=None, jobs_provider="greenhouse"), client)
+        result = tool.invoke(
+            dict(
+                title="Data Analyst",
+                location="Bangalore",
+                country="in",
+                days=30,
+                radius=0,
+                pages=1,
+            )
+        )
+    assert not result["partial"] and result["results"] == []
+
+
+def test_transient_board_failure_retries_after_cooldown(monkeypatch):
+    monkeypatch.setattr("app.greenhouse.BOARDS", ("ok", "flaky"))
+    monkeypatch.setattr("app.tools.time.sleep", lambda *_: None)
+    clock = [1000.0]
+    monkeypatch.setattr("app.greenhouse.time.monotonic", lambda: clock[0])
+    flaky_calls = 0
+
+    def handler(request):
+        nonlocal flaky_calls
+        if "flaky" in request.url.path:
+            flaky_calls += 1
+            if flaky_calls <= 3:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"jobs": []})
+        return httpx.Response(200, json={"jobs": []})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        tool = make_tool(Settings(_env_file=None, jobs_provider="greenhouse"), client)
+        first = tool.invoke(
+            dict(
+                title="Data Analyst", location="Bangalore", country="in", days=30, radius=0, pages=1
+            )
+        )
+        clock[0] += 65.0
+        second = tool.invoke(
+            dict(
+                title="Data Analyst", location="Bangalore", country="in", days=30, radius=0, pages=1
+            )
+        )
+    assert first["boards"] == ["ok"]
+    assert second["boards"] == ["ok", "flaky"]

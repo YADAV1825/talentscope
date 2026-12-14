@@ -15,6 +15,16 @@ from app.schemas import COUNTRIES, Attempt, Exchange, Plan
 from app.tools import RunError, fetched_at
 
 
+def _skill_present(term: str, snippet: str) -> bool:
+    """Match whole skill tokens while handling leading/trailing punctuation like .NET or C++."""
+    folded = fold(term)
+    if not folded:
+        return False
+    prefix = r"(?<!\w)" if (folded[0].isalnum() or folded[0] == "_") else ""
+    suffix = r"(?!\w)" if (folded[-1].isalnum() or folded[-1] == "_") else ""
+    return bool(re.search(prefix + re.escape(folded) + suffix, snippet))
+
+
 def build_graph(model, tool, checkpointer, store):
     """Inject capabilities once; credentials and live clients never enter graph state."""
 
@@ -71,15 +81,20 @@ def build_graph(model, tool, checkpointer, store):
         }
 
     def approve_search_plan(s: State):
+        # Interrupt replays this node; keep all edits validated deterministically without side effects.
+        max_days = s["intent"].max_days or 90
         edited = interrupt(
             {
                 "kind": "approval",
                 "plan": s["plan"].model_dump(),
                 "country": s["intent"].country,
-                "max_days": s["intent"].max_days or 90,
+                "max_days": max_days,
             }
         )
-        return {"plan": Plan.model_validate(edited)}
+        plan = Plan.model_validate(edited)
+        if plan.days > max_days:
+            raise ValueError("Approved days exceed request ceiling")
+        return {"plan": plan}
 
     def decide_tool_calls(s: State):
         options = s.get("options") or routing.policy(s)
@@ -157,19 +172,20 @@ def build_graph(model, tool, checkpointer, store):
                 snippet = fold(ad["title"] + " " + ad["description"])
                 # Require a verbatim source span before aliasing. Snippets are untrusted.
                 # Token boundaries prevent "SQL" inside "PostgreSQL" or "R" inside
-                # "reporting" from being counted as a separate requested skill.
-                skills = [
-                    v.strip()
-                    for v in r.skills
-                    if 0 < len(v.strip()) <= 60
-                    and re.search(r"(?<!\w)" + re.escape(fold(v)) + r"(?!\w)", snippet)
-                ]
-                rows[ad["id"]] = skills[:8] if r.relevant else None
+                # "reporting" from being counted as separate requested skills, while
+                # deduplicating case variants before applying the 8-skill cap.
+                deduped = {}
+                for v in r.skills:
+                    cleaned = v.strip()
+                    if 0 < len(cleaned) <= 60 and _skill_present(cleaned, snippet):
+                        deduped.setdefault(fold(cleaned), cleaned)
+                rows[ad["id"]] = list(deduped.values())[:8] if r.relevant else None
             return rows
 
         try:
             return {"rows": model.extract(data, verify)}
         except RunError:
+            # Degrade a single failed batch to unanalysed; assess_search_coverage aborts only if all fail.
             return {"rows": {}}
 
     def assess_search_coverage(s: State):
@@ -206,6 +222,7 @@ def build_graph(model, tool, checkpointer, store):
         validate_and_render,
     ):
         graph.add_node(node)
+    # Kept as an explicit node (rather than inside decide_tool_calls) so expansion emits a distinct stage event.
     graph.add_node("broaden_search", lambda s: {"options": routing.policy(s)})
     graph.add_edge(START, "intake_request")
     graph.add_edge("intake_request", "assess_clarity")

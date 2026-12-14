@@ -69,7 +69,7 @@ export function Intake({
   // A lost HTTP response can be retried without authorizing a second paid run.
   const previous = useRef({ fingerprint: '', id: '' })
   function start() {
-    if (!text.trim() || busy) return
+    if (text.trim().length < 2 || busy) return
     const data = { request: text.trim(), review_plan: review, currency: currency || null }
     const fingerprint = JSON.stringify(data)
     if (fingerprint !== previous.current.fingerprint)

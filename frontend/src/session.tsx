@@ -1,10 +1,26 @@
 import { ClerkProvider, SignInButton, UserButton, useAuth } from '@clerk/react'
+import { useEffect, useRef } from 'react'
 import { authMode } from './api'
 import { Session } from './main'
 
 function Account() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth()
-  if (!isLoaded) return <p className="center">Checking your session…</p>
+  const identityKey = isLoaded ? (isSignedIn ? (userId ?? 'signed-in') : 'guest') : ''
+  const previousIdentity = useRef('')
+  // Reset location hash only on explicit identity switches so reload-on-pause keeps its run URL.
+  useEffect(() => {
+    if (!identityKey) return
+    if (previousIdentity.current && previousIdentity.current !== identityKey) {
+      location.hash = ''
+    }
+    previousIdentity.current = identityKey
+  }, [identityKey])
+  if (!isLoaded)
+    return (
+      <p className="center" role="status">
+        Checking your session…
+      </p>
+    )
   if (!isSignedIn && authMode === 'clerk')
     return (
       <div className="center">

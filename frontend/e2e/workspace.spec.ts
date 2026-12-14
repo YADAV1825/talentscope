@@ -27,6 +27,8 @@ for (const [width, height] of [
     }
     await page.getByRole('button', { name: 'Data Analyst in Bangalore' }).click()
     await expect(field).toHaveValue('Data Analyst in Bangalore')
+    await field.fill(' a ')
+    await expect(page.getByRole('button', { name: 'Start analysis' })).toBeDisabled()
     await field.fill('Engineer, Texas')
     await page.getByRole('switch').click()
     await shot('filled')
@@ -58,7 +60,7 @@ for (const [width, height] of [
         page.getByText(`Download ${format}`).click(),
       ])
       expect(download.suggestedFilename()).toBe(format === 'JSON' ? 'brief.json' : 'brief.md')
-      await page.keyboard.press('Escape')
+      await expect(page.getByText(`Download ${format}`)).toBeHidden()
     }
     await page.getByRole('button', { name: 'New analysis' }).last().click()
     await page.getByLabel('Dark theme').click()

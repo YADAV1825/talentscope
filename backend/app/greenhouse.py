@@ -5,6 +5,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
 
 from app.postings import fold, money, text
 from app.schemas import JobPosting
@@ -152,7 +153,11 @@ def posting(board, job, retrieved):
     if match and match.start() > 400 and len(description) > 1500:
         description = description[:250] + " … " + description[max(250, match.start() - 180) :]
     url = job.get("absolute_url")
-    if not isinstance(url, str) or not url.startswith("https://"):
+    if isinstance(url, str):
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username:
+            url = None
+    else:
         url = None
     return JobPosting(
         id=f"greenhouse:{board}:{job['id']}",
@@ -179,7 +184,7 @@ class Greenhouse:
     def __init__(self, get):
         self.get = get
         self.lock = threading.Lock()
-        self.expires = 0
+        self.board_expires = {}
         self.index = {}
         self.details = {}
 
@@ -210,11 +215,21 @@ class Greenhouse:
         # One refresh at a time across overlapping runs. The pool bounds fan-out,
         # including on a cold start. Detail responses are keyed by board AND post.
         with self.lock, ThreadPoolExecutor(max_workers=4) as pool:
-            if time.monotonic() >= self.expires:
-                self.index = dict(zip(BOARDS, pool.map(self._board, BOARDS), strict=True))
-                self.details.clear()
-                self.expires = time.monotonic() + (900 if any(self.index.values()) else 0)
-            boards = [b for b, rows in self.index.items() if rows is not None]
+            now_mono = time.monotonic()
+            stale = [b for b in BOARDS if now_mono >= self.board_expires.get(b, 0)]
+            if stale:
+                if len(stale) == len(BOARDS):
+                    self.details.clear()
+                refreshed = dict(zip(stale, pool.map(self._board, stale), strict=True))
+                done_mono = time.monotonic()
+                all_failed = all(rows is None for rows in refreshed.values())
+                for b, rows in refreshed.items():
+                    self.index[b] = rows
+                    # Cache missing/failed boards briefly (60s) so 404s aren't hammered mid-run
+                    # while transient outages still recover before the 15-minute index TTL.
+                    ttl = 0 if all_failed else (900 if rows is not None else 60)
+                    self.board_expires[b] = done_mono + ttl
+            boards = [b for b in BOARDS if self.index.get(b) is not None]
             missing = sorted(set(BOARDS) - set(boards))
             warnings = (
                 ["Unavailable Greenhouse boards: " + ", ".join(missing) + "."] if missing else []
@@ -234,11 +249,12 @@ class Greenhouse:
                         date = datetime.fromisoformat(row["first_published"])
                         if not cutoff <= date <= now:
                             continue
-                        if (
-                            row.get("application_deadline")
-                            and datetime.fromisoformat(row["application_deadline"]) <= now
-                        ):
-                            continue
+                        if row.get("application_deadline"):
+                            deadline = datetime.fromisoformat(row["application_deadline"])
+                            if not deadline.tzinfo:
+                                deadline = deadline.replace(tzinfo=UTC)
+                            if deadline <= now:
+                                continue
                         tokens = terms(text(row["title"]))
                         if not any(q <= tokens for q in queries):
                             continue
@@ -251,7 +267,7 @@ class Greenhouse:
             for key, detail in zip(fresh, pool.map(self._detail, fresh), strict=True):
                 if detail:
                     self.details[key] = detail
-            # A detail may have changed since the board index was fetched.
+            # A detail may have changed since the board index was fetched; only missing details are partial.
             results = [
                 self.details[k]
                 for k in keys
@@ -261,7 +277,7 @@ class Greenhouse:
             ]
             return {
                 "results": results,
-                "partial": len(keys) != len(results),
+                "partial": any(k not in self.details for k in keys),
                 "boards": boards,
                 "warnings": warnings,
             }

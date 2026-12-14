@@ -73,22 +73,27 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content align="end" className="popover menu" sideOffset={5}>
-              <button type="button" onClick={() => save(JSON.stringify(b, null, 2), 'json')}>
-                Download JSON
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    save(await api<string>(`${path}/brief/markdown`), 'md')
-                    set('')
-                  } catch {
-                    set('Download failed. Try again.')
-                  }
-                }}
-              >
-                Download Markdown
-              </button>
+              <Popover.Close asChild>
+                <button type="button" onClick={() => save(JSON.stringify(b, null, 2), 'json')}>
+                  Download JSON
+                </button>
+              </Popover.Close>
+              <Popover.Close asChild>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      save(await api<string>(`${path}/brief/markdown`), 'md')
+                      set('')
+                    } catch {
+                      set('Download failed. Try again.')
+                    }
+                  }}
+                >
+                  Download Markdown
+                </button>
+              </Popover.Close>
+              {/* Allow Radix Popover to unmount cleanly before triggering print layout. */}
               <Popover.Close onClick={() => setTimeout(() => window.print(), 200)}>
                 Print report
               </Popover.Close>
@@ -137,6 +142,7 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
               <i
                 style={{
                   left: `${c.p75 === c.p25 ? 50 : (100 * (c.median - c.p25)) / (c.p75 - c.p25)}%`,
+                  transform: 'translateX(-50%)',
                 }}
               />
             </div>
@@ -266,6 +272,7 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
 
 function Sources({ fact, b }: { fact: Evidence; b: Brief }) {
   const ids = new Set(fact.posting_ids)
+  const postings = b.evidence.postings.filter((p) => ids.has(p.id))
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="veil" />
@@ -281,31 +288,30 @@ function Sources({ fact, b }: { fact: Evidence; b: Brief }) {
           {fact.sample_size} supporting {fact.sample_size === 1 ? 'posting' : 'postings'} ·{' '}
           {fact.denominator} reviewed
         </h3>
-        {b.evidence.postings
-          .filter((p) => ids.has(p.id))
-          .map((p) => (
-            <section key={p.id}>
-              <strong>{p.title}</strong>
-              <p>{[p.employer, p.location, p.created && date(p.created)].filter(Boolean).join(' · ')}</p>
-              {(p.salary_min !== null || p.salary_max !== null) && (
-                <p>
-                  {[...new Set([p.salary_min, p.salary_max])]
-                    .filter((x) => x !== null)
-                    .map((x) => money(x, p.currency))
-                    .join(' – ')}{' '}
-                  · {p.period}
-                </p>
-              )}
-              {p.url && /^https?:\/\//i.test(p.url) && (
-                <a href={p.url} target="_blank" rel="noreferrer">
-                  View posting <ArrowUpRight />
-                </a>
-              )}
-              <span className="attribution">
-                {p.source} · {p.id}
-              </span>
-            </section>
-          ))}
+        {!postings.length && <p>No postings in the retrieved sample matched this metric.</p>}
+        {postings.map((p) => (
+          <section key={p.id}>
+            <strong>{p.title}</strong>
+            <p>{[p.employer, p.location, p.created && date(p.created)].filter(Boolean).join(' · ')}</p>
+            {(p.salary_min !== null || p.salary_max !== null) && (
+              <p>
+                {[...new Set([p.salary_min, p.salary_max])]
+                  .filter((x) => x !== null)
+                  .map((x) => money(x, p.currency))
+                  .join(' – ')}{' '}
+                · {p.period}
+              </p>
+            )}
+            {p.url && /^https?:\/\//i.test(p.url) && (
+              <a href={p.url} target="_blank" rel="noreferrer">
+                View posting <ArrowUpRight />
+              </a>
+            )}
+            <span className="attribution">
+              {p.source} · {p.id}
+            </span>
+          </section>
+        ))}
       </Dialog.Content>
     </Dialog.Portal>
   )

@@ -32,13 +32,13 @@ def vague(answer: str) -> bool:
 
 def questions(intent: Intent, state: State):
     """A vague reply cannot magically resolve a required field on reassessment."""
+    unanswered = []
     if state["rounds"] and "intent" in state:
         prior = state["intent"].questions
         unanswered = [e.question for e in state["exchanges"][-len(prior) :] if vague(e.answer)]
-        if unanswered:
-            return unanswered
     result = []
-    if fold(intent.role or "") in VAGUE | {
+    role = fold(intent.role or "").strip(" .!?")
+    if role in VAGUE | {
         "engineer",
         "developer",
         "manager",
@@ -56,7 +56,9 @@ def questions(intent: Intent, state: State):
         result.append("Which city in Texas, or should we search statewide?")
     if intent.max_days is not None and not 1 <= intent.max_days <= 90:
         result.append("Which date window from 1 to 90 days should we use?")
-    return (result or [q[:240] for q in intent.questions if q.strip()])[:3]
+    # Surface unanswered questions alongside any newly uncovered scope errors on round 1.
+    combined = list(dict.fromkeys([*unanswered, *result]))
+    return (combined or [q[:240] for q in intent.questions if q.strip()])[:3]
 
 
 def clarity(state: State):
@@ -64,7 +66,7 @@ def clarity(state: State):
         return "generate_search_plan"
     if state["rounds"] >= 2:
         raise RunError(
-            "We still need a specific role and supported location. Start again with both details."
+            "We still need a specific role, supported location, and valid date window. Start again with clear details."
         )
     return "clarify_user"
 
@@ -74,6 +76,7 @@ def policy(state: State):
     plan, intent, history = state["plan"], state["intent"], state["attempts"]
     ceiling = plan.days if state["review_plan"] else intent.max_days or 90
     days = min(ceiling, plan.days * (1 + len(history)))
+    # coverage() short-circuits at len(history) < 3, so index 0..2 is always in bounds.
     radius = 10 if not intent.flexible_radius else [10, 25, 50][len(history)]
     if state.get("provider") == "greenhouse":
         # The board publishes location labels, not coordinates.
@@ -85,6 +88,7 @@ def policy(state: State):
     previous = {fold(a.query.title) for a in history}
     unused = [x for x in titles if fold(x) not in previous]
     return {
+        # Prefer unseen titles first; reuse earlier titles only after days or radius widens.
         "allowed_titles": unused or titles,
         "fixed": {
             "country": intent.country,
@@ -152,6 +156,7 @@ def dispatch(state: State):
         state["jobs"][k].model_dump(include={"id", "title", "location", "description"})
         for k in state["fresh"]
     ]
+    # Returning [] from a Send edge terminates the graph instead of meeting at the barrier.
     return [
         Send("analyse_batches", {"scope": scope, "items": part}) for part in batches(items)
     ] or "assess_search_coverage"

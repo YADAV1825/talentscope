@@ -17,7 +17,8 @@ def merge_rows(left: Observations, right: Observations) -> Observations:
 
 
 class State(TypedDict, total=False):
-    # Intake writes once. The thread UUID lives in RunnableConfig, never model input.
+    # Partial TypedDict: Runner.start supplies owner/request/review_plan/currency;
+    # rows initializes to {} via BinaryOperatorAggregate; thread UUID stays in RunnableConfig.
     owner: str
     request: str
     currency: str | None

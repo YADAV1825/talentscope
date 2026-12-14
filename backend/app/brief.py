@@ -114,6 +114,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         f"{d.recent_7d} of {d.dated} dated {'posting' if d.dated == 1 else 'postings'} appeared in the last seven days."
         if d.dated
         else "No publication dates were available.",
+        # Coverage uses dated/relevant because undated rows cannot participate in recency.
         confidence(d.recent_7d, d.dated / max(1, n), limited),
     )
     insight(
@@ -135,13 +136,14 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         insight(
             top.evidence_id,
             f"{top.name} appeared in {top.percent}% of matching ads.",
-            confidence(top.count, top.percent / 100, limited),
+            confidence(top.count, top.count / max(1, n), limited),
         )
     if d.employers:
         top = d.employers[0]
         insight(
             top.evidence_id,
             f"{top.name} advertised {top.count} matching {'role' if top.count == 1 else 'roles'}.",
+            # Coverage reflects how completely employers were named across relevant ads.
             confidence(top.count, m.registry["employers"].sample_size / max(n, 1), limited),
         )
 
@@ -301,7 +303,7 @@ def markdown(b: MarketBrief) -> str:
     )
     if c.eligible:
         lines.append(
-            f"Middle 50%: {c.currency} {c.p25:,.2f}–{c.p75:,.2f} annually ({c.eligible} observations)."
+            f"Middle 50%: {c.currency} {c.p25:,.2f}–{c.p75:,.2f} annually ({c.eligible} {'observation' if c.eligible == 1 else 'observations'})."
         )
     if c.disclosure_pct is not None:
         lines.append(f"Disclosure: {c.disclosure_pct}%.")

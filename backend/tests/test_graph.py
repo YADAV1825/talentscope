@@ -107,3 +107,80 @@ def test_whole_skill_match():
     b = graph.invoke(start, cfg)["brief"]
     assert b.evidence.skill_mentions == {"adzuna:in:1": ["PostgreSQL"]}
     assert [v.name for v in b.skills] == ["PostgreSQL"]
+
+
+def test_p0_graph_and_brief_guards():
+    from app.schemas import Intent
+
+    with pytest.raises(ValueError):
+        Intent(
+            role="Data\tAnalyst",
+            location="Bangalore",
+            country="in",
+            seniority=None,
+            work_mode=None,
+            currency=None,
+            variants=[],
+            max_days=None,
+            flexible_radius=False,
+            questions=[],
+        )
+
+    # Wide IQR spread (> 2x P25) must withhold recommendation.band and set pay_grade Low.
+    rows = [
+        ad(1) | {"salary_min": 100000, "salary_max": 100000},
+        ad(2) | {"salary_min": 120000, "salary_max": 120000},
+        ad(3) | {"salary_min": 150000, "salary_max": 150000},
+        ad(4) | {"salary_min": 400000, "salary_max": 400000},
+        ad(5) | {"salary_min": 500000, "salary_max": 500000},
+    ]
+    g, _, start, cfg = make(rows)
+    res = g.invoke(start, cfg)
+    assert res["brief"].recommendation.band is None
+    assert any("varies widely" in w for w in res["brief"].notes.warnings)
+
+    # Single salary observation uses singular grammar in Markdown.
+    g1, _, s1, c1 = make([ad(1)])
+    r1 = g1.invoke(s1, c1)
+    assert "(1 observation)." in r1["markdown"]
+
+    # approve_search_plan rejects days exceeding intent.max_days even outside HTTP validation.
+    g2, _, s2, c2 = make([ad(1)], review=True)
+    g2.model_config = None
+    # Directly test max_days enforcement via Analyst override:
+    pause = g2.invoke(s2, c2)["__interrupt__"][0].value
+    assert pause["max_days"] == 90
+    with pytest.raises(ValueError):
+        g2.invoke(Command(resume=pause["plan"] | {"days": 95}), c2)
+
+    # Round-1 unanswered carry-forward still validates other non-vague errors.
+    from app.agent.routing import questions
+    from app.schemas import Exchange
+
+    state = {
+        "request": "Engineer, Texas",
+        "rounds": 1,
+        "exchanges": [
+            Exchange(
+                question="Which specific role or specialism should we look for?", answer="Any"
+            ),
+            Exchange(question="Which city in Texas, or should we search statewide?", answer="Mars"),
+        ],
+        "intent": Intent(
+            role="Engineer",
+            location="Mars",
+            country=None,
+            seniority=None,
+            work_mode=None,
+            currency=None,
+            variants=[],
+            max_days=None,
+            flexible_radius=False,
+            questions=[
+                "Which specific role or specialism should we look for?",
+                "Which city in Texas, or should we search statewide?",
+            ],
+        ),
+    }
+    q = questions(state["intent"], state)
+    assert len(q) == 2 and "supported country" in q[1]

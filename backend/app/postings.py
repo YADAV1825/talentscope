@@ -54,7 +54,9 @@ def normalize(row: dict, country: str, now: datetime) -> JobPosting:
     )
     # Adzuna ranges are assumed annual in local currency when no unit is supplied.
     # An explicit unrecognised unit must never fall through to this default.
-    period = str(row.get("salary_period", "annual")).lower()
+    raw_period = row.get("salary_period")
+    period = str("annual" if raw_period is None else raw_period).lower()
+    raw_currency = row.get("currency") or COUNTRIES[country]
     return JobPosting(
         id="adzuna:" + country + ":" + key,
         provider_id=key,
@@ -69,7 +71,7 @@ def normalize(row: dict, country: str, now: datetime) -> JobPosting:
         salary_min=low,
         salary_max=high,
         estimated=predicted,
-        currency=str(row.get("currency", COUNTRIES[country])).upper(),
+        currency=str(raw_currency).upper(),
         period=period if period in ("annual", "monthly", "hourly") else "unknown",
     )
 

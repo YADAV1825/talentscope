@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AlertCircle,
   ArrowRight,
   BookOpen,
   Check,
@@ -89,13 +90,33 @@ export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
     queryFn: ({ signal }) => api<Run[]>('/history', { signal }),
   })
   const items = history.data ?? []
+  const generation = useRef('')
+  // Keep the navigation callback independent of the lifetime of an old mutation.
+  useEffect(() => {
+    generation.current = `${id}:${reset}`
+  }, [id, reset])
+  const create = useMutation({
+    mutationFn: (body: object) => api<Run>('/runs', { body }),
+    onMutate: () => generation.current,
+    onSuccess: (r, _, token) => {
+      cache.invalidateQueries({ queryKey: ['history'] })
+      if (token === generation.current) select(r.id)
+    },
+  })
+  const resetCreateRef = useRef(create.reset)
+  resetCreateRef.current = create.reset
   function select(next: string) {
     choose(next)
     open(false)
-    if (!next) clear((x) => x + 1)
+    if (!next) {
+      clear((x) => x + 1)
+      resetCreateRef.current()
+    }
     if (location.hash.slice(1) !== next) location.hash = next
     window.scrollTo(0, 0)
   }
+  const selectRef = useRef(select)
+  selectRef.current = select
   useEffect(() => {
     function hash() {
       choose(location.hash.slice(1))
@@ -105,8 +126,7 @@ export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
     function shortcut(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
         e.preventDefault()
-        location.hash = ''
-        clear((x) => x + 1)
+        selectRef.current('')
       }
     }
     window.addEventListener('hashchange', hash)
@@ -149,16 +169,22 @@ export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
         <History items={items} select={select} />
       </Sheet>
       <h2 className="recent">Recent analyses</h2>
-      <nav>
+      <nav aria-label="Recent analyses">
         {items.map((r) => (
           <button
             type="button"
             key={r.id}
             className="nav-link"
-            aria-current={r.id === id}
+            aria-current={r.id === id ? 'page' : undefined}
             onClick={() => select(r.id)}
           >
-            {r.status === 'completed' ? <FileText /> : <Clock3 />}
+            {r.status === 'failed' ? (
+              <AlertCircle />
+            ) : r.status === 'completed' ? (
+              <FileText />
+            ) : (
+              <Clock3 />
+            )}
             <span className="truncate">{r.request}</span>
           </button>
         ))}
@@ -186,19 +212,6 @@ export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
       </div>
     </>
   )
-  const generation = useRef('')
-  // Keep the navigation callback independent of the lifetime of an old mutation.
-  useEffect(() => {
-    generation.current = `${id}:${reset}`
-  }, [id, reset])
-  const create = useMutation({
-    mutationFn: (body: object) => api<Run>('/runs', { body }),
-    onMutate: () => generation.current,
-    onSuccess: (r, _, token) => {
-      cache.invalidateQueries({ queryKey: ['history'] })
-      if (token === generation.current) select(r.id)
-    },
-  })
   return (
     <div className={`shell ${collapsed ? 'collapsed' : ''}`}>
       {!collapsed && <aside className="sidebar desktop">{sidebar}</aside>}
@@ -300,8 +313,19 @@ function Active({ id, api, restart }: { id: string; api: Api; restart: () => voi
   const resume = useMutation({
     mutationFn: (body: object) => api<Run>(`${path}/resume`, { body }),
     onSuccess: (next) => cache.setQueryData(['run', id], next),
+    // Recover authoritative pause state if a concurrent tab or double-click returns 409.
     onError: () => run.refetch(),
   })
+  const pauseId = r?.pause?.pause_id
+  const prevPauseId = useRef(pauseId)
+  const resetResume = resume.reset
+  useEffect(() => {
+    // Clear stale resume errors when advancing past a pause while preserving active form validation errors.
+    if (prevPauseId.current !== pauseId) {
+      prevPauseId.current = pauseId
+      resetResume()
+    }
+  }, [pauseId, resetResume])
   useEffect(() => {
     if (r?.status && r.status !== 'running') cache.invalidateQueries({ queryKey: ['history'] })
   }, [r?.status, cache])
@@ -310,9 +334,16 @@ function Active({ id, api, restart }: { id: string; api: Api; restart: () => voi
       <div className="step">
         <h1>Analysis interrupted</h1>
         <p role="alert">{r?.error || run.error?.message}</p>
-        <button type="button" onClick={restart} className="primary">
-          New analysis
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {run.error && !r?.error && (
+            <button type="button" onClick={() => run.refetch()} className="outline-btn">
+              Retry
+            </button>
+          )}
+          <button type="button" onClick={restart} className="primary">
+            New analysis
+          </button>
+        </div>
       </div>
     )
   if (!r)

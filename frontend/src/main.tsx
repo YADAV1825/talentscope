@@ -33,7 +33,13 @@ document.documentElement.dataset.theme =
   (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')
 createRoot(root).render(
   <StrictMode>
-    <Suspense fallback={<p className="center">Opening workspace…</p>}>
+    <Suspense
+      fallback={
+        <p className="center" role="status">
+          Opening workspace…
+        </p>
+      }
+    >
       {authMode === 'guest' ? <Session /> : <Authenticated />}
     </Suspense>
   </StrictMode>,

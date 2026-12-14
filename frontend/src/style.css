@@ -219,6 +219,7 @@ nav {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  padding-inline: 2px;
 }
 nav p {
   font-size: 13px;
@@ -325,12 +326,15 @@ input::placeholder {
   white-space: nowrap;
 }
 .switch {
-  background: #b8beb8;
+  background: #767d76;
   width: 29px;
   height: 17px;
   border-radius: 20px;
   padding: 2.5px;
   display: flex;
+}
+:root[data-theme="dark"] .switch:not([data-state="checked"]) {
+  background: #5a635d;
 }
 .switch span {
   background: white;
@@ -784,7 +788,7 @@ summary {
     top: 0;
     left: 0;
     width: min(310px, 92vw);
-    z-index: 2;
+    z-index: 3;
   }
   .close-nav {
     position: absolute;
@@ -931,8 +935,13 @@ summary {
     --ink: #171917;
     --secondary: #434843;
     --paper: white;
+    --side: #f2f3ee;
+    --surface: white;
     --teal: #145849;
     --soft: #ecf1ed;
+    --drawing: #427e71;
+    --rule: #e1e3dc;
+    --edge: #d5d9d1;
   }
   * {
     print-color-adjust: exact;
@@ -940,8 +949,10 @@ summary {
   .row,
   .range,
   .bar,
-  .stats,
-  h2 {
+  .stats {
     break-inside: avoid;
+  }
+  .report h2 {
+    break-after: avoid;
   }
 }

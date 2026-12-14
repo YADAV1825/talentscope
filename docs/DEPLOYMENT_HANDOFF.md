@@ -19,7 +19,7 @@ frontend/
 database/migrations/      versioned application SQL
 samples/                  clear-request and ambiguous-request
 docs/                     architecture, diagram, decisions, API, testing, interview and demo
-README.md WRITEUP.md PRODUCT.md
+README.md WRITEUP.md PRODUCT.md DESIGN.md .impeccable/design.json
 ```
 
 Use **Python 3.12** (tested 3.12.14), uv 0.12.17, **Node 24** (tested 24.18.0),

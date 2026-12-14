@@ -2,6 +2,7 @@
   "name":"talentscope",
   "private": true,
   "type":"module",
+  "engines":{"node":"24.x"},
   "scripts":{
     "dev":"vite",
     "build":"tsc --noEmit && vite build",

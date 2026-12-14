@@ -1,15 +1,17 @@
 from datetime import UTC, datetime
 
 import httpx
+import openai
 import pytest
 from langchain_core.messages import AIMessage
 
+from app.agent.graph import _skill_present
 from app.agent.model import Analyst
 from app.agent.routing import validate_query
 from app.config import Settings
 from app.metrics import annual, percentile
-from app.postings import deduplicate, normalize
-from app.tools import RunError, make_tool, page
+from app.postings import deduplicate, fold, normalize
+from app.tools import RunError, make_tool, page, retry_delay
 from tests.doubles import ad
 
 
@@ -114,3 +116,34 @@ def test_malformed_structure(monkeypatch):
     monkeypatch.setattr(type(analyst.llm), "invoke", lambda *a, **kw: next(responses))
     with pytest.raises(RunError):
         analyst.extract({}, lambda x: x)
+
+
+def test_null_adzuna_defaults_and_skill_boundaries():
+    job = normalize(
+        ad(1) | {"salary_period": None, "currency": None},
+        "us",
+        datetime.now(UTC),
+    )
+    assert job.period == "annual" and job.currency == "USD"
+    assert _skill_present("C++", fold("Modern C++17 services"))
+    assert _skill_present(".NET", fold("Backend ASP.NET Core APIs"))
+    assert not _skill_present("SQL", fold("PostgreSQL database"))
+    assert not _skill_present("R", fold("Financial reporting"))
+
+
+def test_long_retry_after_and_non_retryable_4xx():
+    with pytest.raises(RunError):
+        retry_delay("20", 0)
+    analyst = Analyst(Settings(_env_file=None, llm_api_key="test"))
+    calls = 0
+
+    def bad_request():
+        nonlocal calls
+        calls += 1
+        req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        resp = httpx.Response(400, request=req)
+        raise openai.BadRequestError("invalid payload", response=resp, body=None)
+
+    with pytest.raises(RunError):
+        analyst.checked(bad_request)
+    assert calls == 1

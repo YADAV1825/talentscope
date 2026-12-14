@@ -12,6 +12,16 @@ TOKEN_HARBOR_URL = "https://tokenharbor.ai/v1"
 TOKEN_HARBOR_MODEL = "deepseek-v4.1-flash:free"
 
 
+def _https_origin(value: str) -> bool:
+    """Require exact HTTPS origin with no path, query, fragment, or trailing slash."""
+    parts = urlsplit(value)
+    return (
+        parts.scheme == "https"
+        and bool(parts.hostname)
+        and not (parts.path or parts.query or parts.fragment)
+    )
+
+
 class Settings(BaseSettings):
     # Resolve from this module, not the caller's working directory. A local .env
     # symlink lets the API, live tests and sample CLI share one private file.
@@ -80,16 +90,13 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Set database, explicit auth mode and required provider credentials"
                 )
-            if not self.cors_origins or any(
-                not x.startswith("https://") for x in self.cors_origins
-            ):
-                raise ValueError("Production requires HTTPS origins")
+            if not self.cors_origins or any(not _https_origin(x) for x in self.cors_origins):
+                raise ValueError("Production requires exact HTTPS origins without trailing slashes")
         if self.auth_mode in ("clerk", "both"):
-            issuer = urlsplit(self.clerk_issuer)
-            if issuer.scheme != "https" or not issuer.hostname or issuer.path:
+            if not _https_origin(self.clerk_issuer):
                 raise ValueError("Set Clerk issuer to its exact HTTPS origin")
-        if self.llm_provider == "compatible" and not (self.llm_base_url or "").startswith(
-            "https://"
-        ):
-            raise ValueError("Compatible provider needs a trusted HTTPS base URL")
+        if self.llm_provider == "compatible":
+            base = urlsplit(self.llm_base_url or "")
+            if base.scheme != "https" or not base.hostname:
+                raise ValueError("Compatible provider needs a trusted HTTPS base URL")
         return self

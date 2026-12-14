@@ -141,3 +141,58 @@ def test_quota():
             c.post("/api/runs", json={"request": "Another", "request_id": str(uuid4())}).status_code
             == 429
         )
+
+
+def test_both_auth_and_jwks_outage(monkeypatch):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        jwt.PyJWKClient,
+        "get_signing_key_from_jwt",
+        lambda *_: jwt.PyJWK.from_dict(
+            jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
+        ),
+    )
+    now = int(time.time())
+    issuer = "https://issuer.example"
+    token = jwt.encode(
+        dict(
+            sub="one",
+            sid="session",
+            iss=issuer,
+            azp="http://localhost:5173",
+            iat=now,
+            exp=now + 60,
+            nbf=now,
+        ),
+        key,
+        algorithm="RS256",
+    )
+    with client(auth_mode="both", clerk_issuer=issuer) as c:
+        # Guest works
+        assert c.get("/api/history").status_code == 200
+        # Mixed credentials rejected
+        assert (
+            c.get("/api/history", headers={"Authorization": "Bearer " + token}).status_code == 401
+        )
+        # Pure Bearer works
+        del c.headers["X-Guest-Token"]
+        assert (
+            c.get("/api/history", headers={"Authorization": "Bearer " + token}).status_code == 200
+        )
+        # JWKS connection failure maps to 503 rather than 401
+        monkeypatch.setattr(
+            jwt.PyJWKClient,
+            "get_signing_key_from_jwt",
+            lambda *_: (_ for _ in ()).throw(jwt.PyJWKClientConnectionError("network down")),
+        )
+        assert (
+            c.get("/api/history", headers={"Authorization": "Bearer " + token}).status_code == 503
+        )
+
+
+def test_clarification_stage_not_duplicated():
+    with client() as c:
+        path, payload = start(c)
+        complete(c, path, payload)
+        stages = [e["stage"] for e in c.get(path + "/events").json()]
+        assert stages.count("Reviewed hiring scope") == 1

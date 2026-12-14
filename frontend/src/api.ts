@@ -111,6 +111,7 @@ export function client(getToken?: () => Promise<string | null>): Api {
       const token = await getToken()
       if (!token) throw Error('Sign in again to access your analyses.')
       headers.set('Authorization', `Bearer ${token}`)
+      // Never send X-Guest-Token alongside Bearer: backend rejects mixed credentials with 401.
     } else headers.set('X-Guest-Token', guest())
     if (body) headers.set('Content-Type', 'application/json')
     const response = await fetch(`${base}/api${path}`, {
@@ -138,5 +139,6 @@ export function save(text: string, extension: 'json' | 'md') {
   )
   link.download = `brief.${extension}`
   link.click()
+  // Defer blob revocation until the browser finishes initiating the download.
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

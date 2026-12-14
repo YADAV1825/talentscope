@@ -32,3 +32,15 @@ def test_gateway_selection_and_key_isolation(tmp_path, monkeypatch):
     )
     assert other.model_key is None
     assert "LLM_API_KEY" in other.missing_credentials
+
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=file,
+            environment="production",
+            auth_mode="guest",
+            database_url="postgresql://u:p@localhost:5432/db",
+            cors_origins=["https://app.example.com/"],
+        )

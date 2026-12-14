@@ -7,6 +7,7 @@ from time import sleep
 from langchain_openai import ChatOpenAI
 from openai import (
     APIConnectionError,
+    APIStatusError,
     AuthenticationError,
     InternalServerError,
     PermissionDeniedError,
@@ -64,7 +65,7 @@ class Analyst:
         self.slots = threading.BoundedSemaphore(6)
 
     def checked(self, operation):
-        """One repair attempt even if parsing succeeded but semantic constraints failed."""
+        """One retry on transient provider failures or invalid model output."""
         for attempt in range(2):
             try:
                 with self.slots:
@@ -78,6 +79,12 @@ class Analyst:
                     response = getattr(exc, "response", None)
                     retry = response.headers.get("Retry-After") if response else None
                     sleep(retry_delay(retry, attempt))
+            except APIStatusError as exc:
+                # Non-retryable 4xx payload/model errors fail immediately rather than burning quota.
+                if 400 <= exc.status_code < 500 and exc.status_code not in (408, 429):
+                    raise RunError(
+                        "The analysis model rejected the request configuration."
+                    ) from None
             except Exception:
                 # SDK exceptions may include fragments of private prompts.
                 continue
@@ -99,6 +106,7 @@ class Analyst:
         )
 
     def decide(self, tool, policy, validate):
+        # Omit strict=True on bind_tools so Query's min/max and Short regex remain enforced.
         bound = self.llm.bind_tools([tool], tool_choice="required", parallel_tool_calls=False)
 
         def call():

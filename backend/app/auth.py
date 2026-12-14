@@ -32,6 +32,7 @@ class Identity:
                     key,
                     algorithms=["RS256"],
                     issuer=self.settings.clerk_issuer,
+                    leeway=5,
                     options={"require": ["exp", "nbf", "iat", "sub", "iss", "azp", "sid"]},
                 )
                 if (
@@ -40,6 +41,11 @@ class Identity:
                 ):
                     raise unauthorized
                 return "user:" + sha256(claims["sub"].encode()).hexdigest()
+            except jwt.PyJWKClientConnectionError:
+                # JWKS network outage is a temporary upstream dependency failure, not bad auth.
+                raise HTTPException(
+                    503, "Authentication service temporarily unavailable."
+                ) from None
             except (jwt.PyJWTError, ValueError, TypeError, AttributeError):
                 raise unauthorized from None
         if self.mode == "clerk" or not re.fullmatch("[0-9a-f]{64}", guest):

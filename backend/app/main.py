@@ -43,8 +43,8 @@ def create_app(settings=None, *, analyst=None, search=None):
             try:
                 yield
             finally:
-                # Finish in-flight checkpoint writes before releasing the database lease.
-                await run_in_threadpool(app.state.runner.executor.shutdown)
+                # Finish in-flight checkpoint writes within Railway's SIGTERM grace period before releasing the lease.
+                await run_in_threadpool(app.state.runner.shutdown)
 
     app = FastAPI(title="TalentScope", version="1.0", lifespan=lifespan)
     app.add_middleware(

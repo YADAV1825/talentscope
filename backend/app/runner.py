@@ -3,6 +3,7 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait as wait_futures
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import uuid4
@@ -29,6 +30,7 @@ STAGES = {
 
 
 def config(key):
+    # max_concurrency=3 keeps Send fan-out fair across simultaneous runs within the 6-slot LLM semaphore.
     return {"configurable": {"thread_id": str(key)}, "max_concurrency": 3, "recursion_limit": 48}
 
 
@@ -37,6 +39,7 @@ class Runner:
         self.enabled = enabled
         self.repo, self.graph, self.settings = repo, graph, settings
         self.executor = ThreadPoolExecutor(max_workers=3)
+        self._futures = set()
         # Never blindly replay a paid call after process loss. Recover completed checkpoints
         # or published pauses; interrupt IDs make stale browser responses safe to reject.
         for r in list(repo.records.values()):
@@ -122,18 +125,38 @@ class Runner:
         r.status, r.pause = "running", None
         self.repo.save(r)
         response = r.public()
-        self.executor.submit(self.execute, r, payload)
+        future = self.executor.submit(self.execute, r, payload)
+        with self.repo.lock:
+            self._futures.add(future)
+        future.add_done_callback(self._discard)
         return response
+
+    def _discard(self, future):
+        with self.repo.lock:
+            self._futures.discard(future)
+
+    def shutdown(self, timeout=20):
+        """Drain active runs within the container stop grace period before releasing the DB lease."""
+        with self.repo.lock:
+            pending = list(self._futures)
+        if pending:
+            wait_futures(pending, timeout=timeout)
+        self.executor.shutdown(wait=False, cancel_futures=True)
 
     def execute(self, r, payload):
         try:
+            # Synchronous durability guarantees pauses and final reports survive sudden restarts.
             for update in self.graph.stream(
                 payload, config(r.id), stream_mode="updates", durability="sync"
             ):
                 for node, delta in update.items():
                     if node not in STAGES:
                         continue
-                    if node == "analyse_batches" and r.events[-1].stage == STAGES[node]:
+                    if (
+                        node in ("analyse_batches", "assess_clarity")
+                        and r.events
+                        and r.events[-1].stage == STAGES[node]
+                    ):
                         continue
                     count = None
                     if node == "execute_job_tools":
@@ -154,7 +177,21 @@ class Runner:
                 if isinstance(exc, RunError)
                 else "Analysis stopped unexpectedly. Please retry."
             )
-            self.repo.save(r)
+            try:
+                self.repo.save(r)
+            except Exception as save_exc:
+                # If the DB connection dropped mid-run, keep in-memory state consistent rather than stuck running.
+                logging.error(
+                    json.dumps(
+                        {
+                            "event": "run_save_failed",
+                            "run": str(r.id),
+                            "type": type(save_exc).__name__,
+                        }
+                    )
+                )
+                with self.repo.lock:
+                    self.repo.records[r.id] = r.model_copy(deep=True)
 
     def finish(self, r, recovery=False):
         snapshot = self.graph.get_state(config(r.id)) if self.graph else None

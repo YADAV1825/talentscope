@@ -2,6 +2,7 @@
 strict JSON schema providers require every field, including nullable fields, to be present.
 """
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -54,7 +55,8 @@ class Intent(Schema):
             ):
                 raise ValueError("Expected ISO currency")
         for v in (self.role, self.location, self.seniority, self.work_mode, *self.variants):
-            if v and (len(v) > 100 or any(ch in v for ch in "<>\n\r")):
+            # Match Short's control-character constraint so Plan construction never crashes downstream.
+            if v and (len(v) > 100 or re.search(r"[\x00-\x1f<>]", v)):
                 raise ValueError("Invalid search term")
         return self
 
