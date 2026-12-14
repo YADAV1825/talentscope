@@ -78,8 +78,16 @@ function History({ items, select }: { items: Run[]; select: (id: string) => void
   )
 }
 
-export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
-  const [id, choose] = useState(() => location.hash.slice(1))
+export function Workspace({
+  api,
+  profile,
+  ignoreHash = false,
+}: {
+  api: Api
+  profile?: ReactNode
+  ignoreHash?: boolean
+}) {
+  const [id, choose] = useState(() => (ignoreHash ? '' : location.hash.slice(1)))
   const [collapsed, collapse] = useState(false)
   const [dark, theme] = useState(document.documentElement.dataset.theme === 'dark')
   const [mobile, open] = useState(false)

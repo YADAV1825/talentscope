@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, StrictMode, Suspense, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { authMode, client } from './api'
+import { ApiError, authMode, client } from './api'
 import { Workspace } from './Workspace'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/newsreader'
@@ -12,17 +12,29 @@ const Authenticated = lazy(() => import('./session'))
 export function Session({
   getToken,
   profile,
+  ignoreHash,
 }: {
   getToken?: () => Promise<string | null>
   profile?: React.ReactNode
+  ignoreHash?: boolean
 }) {
   // A new instance per identity prevents signed-out reports from flashing on account changes.
   const [cache] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            // Never retry permanent 4xx errors such as 404 Analysis not found or 410 Expired.
+            retry: (count, error) =>
+              !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 1,
+            refetchOnWindowFocus: false,
+          },
+        },
+      }),
   )
   return (
     <QueryClientProvider client={cache}>
-      <Workspace api={client(getToken)} profile={profile} />
+      <Workspace api={client(getToken)} profile={profile} ignoreHash={ignoreHash} />
     </QueryClientProvider>
   )
 }

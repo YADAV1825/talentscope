@@ -89,6 +89,14 @@ export type Brief = {
     }[]
   }
 }
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export const authMode = import.meta.env.VITE_AUTH_MODE || 'guest'
 const base = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 export type Api = <T>(path: string, options?: { body?: object; signal?: AbortSignal }) => Promise<T>
@@ -122,7 +130,8 @@ export function client(getToken?: () => Promise<string | null>): Api {
     })
     if (!response.ok) {
       const info = await response.json().catch(() => null)
-      throw Error(
+      throw new ApiError(
+        response.status,
         typeof info?.detail === 'string'
           ? info.detail
           : 'Unable to reach TalentScope. Try again shortly.',

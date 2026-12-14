@@ -7,11 +7,14 @@ function Account() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth()
   const identityKey = isLoaded ? (isSignedIn ? (userId ?? 'signed-in') : 'guest') : ''
   const previousIdentity = useRef('')
-  // Reset location hash only on explicit identity switches so reload-on-pause keeps its run URL.
+  const switched = Boolean(
+    previousIdentity.current && identityKey && previousIdentity.current !== identityKey,
+  )
+  // Reset run hash cleanly via replaceState on identity switches without disturbing Clerk router history.
   useEffect(() => {
     if (!identityKey) return
-    if (previousIdentity.current && previousIdentity.current !== identityKey) {
-      location.hash = ''
+    if (previousIdentity.current && previousIdentity.current !== identityKey && location.hash) {
+      history.replaceState(null, '', location.pathname + location.search)
     }
     previousIdentity.current = identityKey
   }, [identityKey])
@@ -35,6 +38,7 @@ function Account() {
     <Session
       key={userId}
       getToken={getToken}
+      ignoreHash={switched}
       profile={
         <>
           <UserButton />
@@ -45,6 +49,7 @@ function Account() {
   ) : (
     <Session
       key="guest"
+      ignoreHash={switched}
       profile={
         <SignInButton mode="modal">
           <button type="button" className="outline-btn">
@@ -64,7 +69,7 @@ export default function Authenticated() {
       </p>
     )
   return (
-    <ClerkProvider publishableKey={key}>
+    <ClerkProvider publishableKey={key} afterSignOutUrl="/">
       <Account />
     </ClerkProvider>
   )
