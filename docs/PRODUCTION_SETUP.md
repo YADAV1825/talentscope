@@ -25,7 +25,7 @@
   - Row Level Security (`ENABLE ROW LEVEL SECURITY`) is active on `talent.runs` and all 6 `talent_graph.*` tables. Since no PostgREST policies exist for `anon`/`authenticated`, Supabase Security Advisor confirms zero anonymous exposure (`0` critical/warn findings; only expected `INFO rls_enabled_no_policy`).
 - **Connection Mode & Advisory Lease:**
   - Direct Supabase host (`db.*.supabase.co`) resolves to IPv6 only; Railway backend uses IPv4 Supavisor **Session Mode** (`pooler.supabase.com:5432`) which preserves `SET search_path TO talent_graph`, prepared statements/session parameters, and PostgreSQL session advisory lock `884314108`.
-  - Keepalives (`keepalives=1`, `keepalives_idle=30`, `keepalives_interval=10`, `keepalives_count=3`) keep idle pooled sockets alive across proxy windows.
+  - Keepalives (`keepalives=1`, `keepalives_idle=30`, `keepalives_interval=10`, `keepalives_count=3`), `ConnectionPool.check_connection` (`max_idle=120`, `max_lifetime=600`), and bounded writer-lease reacquisition (`_reacquire_lease`) recover automatically from transient Supavisor pooler restarts (`AdminShutdown`) while failing closed (`503`) if another writer holds lock `884314108`.
 
 ---
 
@@ -36,7 +36,7 @@
   - Single replica (`iad: 1`), `sleepApplication: false`, `overlapSeconds: 0`, `drainingSeconds: 20`, `healthcheckPath: /api/ready`, `healthcheckTimeout: 120`, `restartPolicyType: ON_FAILURE`.
 - **Rolling advisory lease handoff (brief waits or failures possible):**
   - Railway keeps the outgoing replica active until the incoming container answers `/api/ready` (`200 OK`), then sends `SIGTERM`. Holding startup indefinitely behind `pg_try_advisory_lock(884314108)` would deadlock deployments.
-  - The reviewed candidate's `Repository.start` tries once, then one watcher retries for up to 30s. Run requests wait on a condition (25s wait budget) or return `503`. Only the holder loads snapshots, runs versioned LangGraph setup, prunes and recovers. An initialization error or detected closed session blocks admission. Restart after session loss. During cutover `/api/ready` may be `200` before acquisition: also check owner-scoped history.
+  - `Repository.start` tries once, then one watcher retries for up to 30s. Run requests wait on a condition (25s wait budget) or return `503`. Only the holder loads snapshots, runs versioned LangGraph setup, prunes and recovers. An initialization error blocks admission (`503`). A closed writer session attempts bounded lock reacquisition and fails closed (`503`) if lock `884314108` cannot be reclaimed. During cutover `/api/ready` may be `200` before acquisition: also check owner-scoped history.
 - **Configured Backend Environment Variables (keys only):**
   - `ENVIRONMENT=production`
   - `AUTH_MODE=both`

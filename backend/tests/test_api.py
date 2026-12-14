@@ -235,6 +235,64 @@ def test_advisory_lease_timeout_and_failed_initialization():
         broken.require_lease(timeout=0)
 
 
+def test_writer_lease_recovers_after_transient_disconnect(monkeypatch):
+    from datetime import UTC, datetime
+
+    import psycopg
+
+    from app.api import Record
+    from app.persistence import Repository
+
+    monkeypatch.setattr("app.persistence.time.sleep", lambda *_: None)
+
+    class TransientDB:
+        def __init__(self, *, fail_once=False, acquired=True):
+            self.closed = False
+            self.fail_once = fail_once
+            self.acquired = acquired
+            self.writes = 0
+
+        def close(self):
+            self.closed = True
+
+        def execute(self, sql, params=None):
+            if "pg_try_advisory_lock" in sql:
+                return self
+            if self.fail_once and "INSERT INTO talent.runs" in sql:
+                self.fail_once = False
+                self.closed = True
+                raise psycopg.errors.AdminShutdown("terminating connection")
+            if "INSERT INTO talent.runs" in sql:
+                self.writes += 1
+            return []
+
+        def fetchone(self):
+            return {"acquired": self.acquired}
+
+    first = TransientDB(fail_once=True)
+    second = TransientDB(acquired=True)
+    repo = Repository(first, connect=lambda: second)
+    repo.start(lambda: None, timeout=0)
+    rec = Record(
+        id=uuid4(),
+        owner="guest:test",
+        request_id=uuid4(),
+        fingerprint="abc",
+        request="Data Analyst, Bangalore",
+        created=datetime.now(UTC),
+    )
+    repo.save(rec)
+    assert repo.db is second and second.writes == 1 and not repo.lease_failed
+
+    third = TransientDB(acquired=False)
+    repo._connect = lambda: third
+    second.close()
+    with pytest.raises(RuntimeError, match="lease unavailable"):
+        repo.require_lease(timeout=0)
+    assert third.closed and repo.lease_failed and not repo.lease_acquired
+    repo.stop()
+
+
 @pytest.mark.skipif(not DB, reason="Requires migrated disposable TEST_DATABASE_URL")
 def test_postgres_rolling_handoff_and_preference():
     # Two real PostgreSQL sessions, with the successor staying up after the
@@ -259,6 +317,11 @@ def test_postgres_rolling_handoff_and_preference():
         next_path = "/api/runs/" + next_run["id"]
         assert wait(incoming, next_path)["status"] == "completed"
         assert incoming.get(next_path + "/brief").json()["compensation"]["currency"] == "GBP"
+        # Verify transient session disconnect heals automatically while still failing closed if reconnect fails.
+        incoming.app.state.runner.repo.db.close()
+        assert incoming.get("/api/history").status_code == 200
+        assert incoming.get("/api/ready").status_code == 200
+        incoming.app.state.runner.repo._connect = None
         incoming.app.state.runner.repo.db.close()
         response = incoming.get("/api/history", headers={"Origin": "http://localhost:5173"})
         assert response.status_code == 503
