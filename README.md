@@ -50,7 +50,7 @@ flowchart LR
     INT --> CLAR["2. assess_clarity -> interrupt (Clarification)"]
     CLAR -->|resume| PLAN["3. generate_search_plan -> optional interrupt (Approval)"]
     PLAN --> TOOL["4. decide_tool_calls -> search_jobs (109 Public ATS Boards)"]
-    TOOL --> MAP["5. analyse_batches (Send parallel workers, 15 ads/batch)"]
+    TOOL --> MAP["5. analyse_batches (Send parallel workers, up to 20 ads/batch)"]
     MAP --> COV{"6. assess_search_coverage"}
     COV -->|"< target & < 2 expansions"| BROAD["broaden_search (max 2)"] --> TOOL
     COV -->|"target met or capped"| AGG["7. Python metrics + brief synthesis + validate_evidence"]

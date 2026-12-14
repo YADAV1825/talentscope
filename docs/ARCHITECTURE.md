@@ -77,16 +77,7 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
 
 ## Public board sampling
 
-The default `JOBS_PROVIDER=greenhouse` needs no job credentials. `app/greenhouse.py`
-lists 24 board tokens. Each points to a published job index, not a role. Greenhouse
-has no cross-company search endpoint. `search_jobs` retrieves the indexes, caches them
-for 15 minutes in process, filters by `first_published`, deadline, place and whole title
-tokens, then requests `pay_transparency=true` details for the newest `pages × 50` candidates.
-The raw count is these returned details, not all index entries. The tool also searches
-previously chosen titles within the wider window. Cached details keep their retrieval times.
-There are at most four concurrent board requests. A missing board is disclosed and other
-boards can still support expansion. An all-board outage fails. A partial detail fetch stops
-expansion with a warning. A successfully queried panel can genuinely return zero matches.
+`JOBS_PROVIDER=greenhouse` is the local default (no job API credentials required), while production uses `JOBS_PROVIDER=public` (`PublicMarketPanel`) combining **78 Greenhouse boards** (primary) with fail-open secondary adapters across **24 Ashby**, **2 Lever**, and **5 SmartRecruiters** employer boards (**109 total boards**). Greenhouse/Ashby/Lever/SmartRecruiters have no global cross-company search endpoint; the panel retrieves public indexes, caches them for 15 minutes in process (`60s` transient failure cooldown), filters by `first_published`/`publishedAt`/`releasedDate`, deadline, place labels/metadata, and whole title tokens, then fetches matching job details (`pay_transparency=true` on Greenhouse) for the newest `pages × 50` candidates. Cached details are retained across refreshes when `updated_at` matches. There are at most 12 concurrent Greenhouse requests and <= 4 SmartRecruiters detail requests per refresh. A missing or degraded secondary ATS is disclosed with warnings while Greenhouse keeps running. An all-board outage fails closed.
 
 Location aliases include Bangalore/Bengaluru. Statewide Texas searches include the state
 label and several major cities. Country labels are checked where present; missing qualifiers,

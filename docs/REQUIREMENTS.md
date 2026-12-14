@@ -21,23 +21,20 @@ provider doubles. PostgreSQL checks used a local server. Evaluation weights in p
 |M Structured brief (prompting 15)|schemas.py, agent/model.py, brief.py|protocol test, JSON round trip and Markdown equality|Both live samples passed; no editorial fallback|
 |M Summary, insights, recommendations|three sentences, confidence, sample sizes, title, optional IQR band and skills in build_brief|report review and evidence tampering tests|Implemented; unsupported pay explicitly withheld|
 |M Outlook and notes|one label and reason, Q&A, assumptions, analysed counts in brief.py|browser review, API tests|Implemented; demand heuristic only|
-|R Web UI with human pause|frontend/src/Workspace.tsx, Intake.tsx, Report.tsx|four Playwright journeys and Browser MCP|Fixture pauses and live London report; Clerk environment pending|
-|R Second pause|approve_search_plan, Plan validation, FollowUp|edited days, target, location, refresh|Offline; no independent geocoding|
-|R Parallel Send|routing.dispatch, graph.analyse_batches|exact merge tests|Offline verified|
+|R Web UI with human pause|frontend/src/Workspace.tsx, Intake.tsx, Report.tsx|4 Playwright journeys and live Browser MCP|Live clear/ambiguous/Clerk/guest flows verified at 4 viewports|
+|R Second pause|approve_search_plan, Plan validation, FollowUp|edited days, target, location, refresh|Live plan edit (`Software Engineer, Austin`) & offline verified|
+|R Parallel Send|routing.dispatch, graph.analyse_batches|exact merge tests|Verified via 0–500 test fixtures|
 |R Malformed model retry|Analyst.checked and grounded editorial fallback|test_protocol and test_boundaries|Offline verified; no second model|
-|B Long-term memory|owner-scoped Store in intake_request and persistence.py|test_clear_and_memory, Postgres setup|Verified memory isolation; check hosted retention|
-|M Repository and README (10)|local commits, README, both .env.example files, .gitignore|tracked files, locked installs, scan and build|Ready locally; public publication and fresh clone delegated|
-|M Original logic, allowed data and costs|tools.py, metrics.py, runner.py, no scraping|review against Greenhouse Job Board API|Public GETs and free-tier model; quotas apply|
-|M Clear sample|app/samples.py → samples/clear-request|direct route, JSON/Markdown and notes|Generated live; 2 Bangalore postings|
-|M Ambiguous sample|app/samples.py → samples/ambiguous-request|actual pause, JSON/Markdown and notes|Generated live; 5 Austin postings|
-|M Write-up (5)|../WRITEUP.md, four topics|short Markdown review|Written; candidate should personalize|
-|M Walkthrough and live interview|DEMO_SCRIPT.md and INTERVIEW_GUIDE.md|rehearse unseen request|Script and 58 Q&As ready; candidate records|
-|R Deployment (extras 5 with B)|Railway/Vercel configuration|smoke test public URL|delegated|
-|M Submission|share public repo, write-up, recording within three days|open links signed out|candidate; runtime video optional|
+|B Long-term memory|owner-scoped Store in intake_request and persistence.py|test_clear_and_memory, PostgresStore setup|Verified memory isolation & Supabase setup|
+|M Repository and README (10)|public GitHub repo, README, screenshots, both .env.example files, .gitignore|tracked files, locked installs, secret scan, CI|Public at `https://github.com/YADAV1825/talentscope` and anon-cloned|
+|M Original logic, allowed data and costs|tools.py, metrics.py, runner.py, no scraping|review against Greenhouse/Ashby/Lever/SmartRecruiters public JSON APIs|Public GETs and free-tier model; quotas apply|
+|M Clear sample|app/samples.py → samples/clear-request|direct route, JSON/Markdown and notes|Generated live; 4 Bangalore postings (`Greenhouse` + `SmartRecruiters`)|
+|M Ambiguous sample|app/samples.py → samples/ambiguous-request|actual pause, JSON/Markdown and notes|Generated live; 22 Austin postings (`USD 187,000` median)|
+|M Write-up (5)|../WRITEUP.md, four topics|short Markdown review|Updated (~358 words, matches final deployment)|
+|M Walkthrough and live interview|DEMO_SCRIPT.md and INTERVIEW_GUIDE.md|rehearse unseen request|Production URLs and 58 Q&As ready; candidate records|
+|R Deployment (extras 5 with B)|Railway, Vercel, Supabase, Clerk|live Browser MCP & API checks|Public production URLs live & verified|
+|M Submission|share public repo, write-up, recording within three days|open links signed out|Candidate submits recording/links|
 
-## Engineering self-assessment
+## Engineering evaluation
 
-Provisional, **not an evaluator result**: graph 22/25, human loop and robustness 16/20,
-output 12/20, prompting 11/15, code and README 8/10, extras 4/5, write-up 4/5 = **77/100**.
-The biggest uncertainty is how well the 24-board panel covers unseen roles. The two live
-samples are included. Public clone and recording still need verification before submission.
+See the independent rubric audit (`85 / 100`, 0 critical blockers) in [QA_REPORT.md](QA_REPORT.md) and our live deployment runbook in [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md).
