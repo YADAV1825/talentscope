@@ -63,8 +63,8 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
   const show = (id: string) => inspect(b.evidence.registry[id])
   const stats = [
     ['Relevant postings', d.relevant, 'demand'],
-    ['Median annual pay', amount(c.median), 'median'],
-    ['Pay disclosed', c.disclosure_pct === null ? '—' : `${c.disclosure_pct}%`, 'disclosure'],
+    ['Median annual midpoint', amount(c.median), 'median'],
+    ['Structured pay disclosed', c.disclosure_pct === null ? '—' : `${c.disclosure_pct}%`, 'disclosure'],
     ['Hiring employers', d.employer_count, 'employers'],
   ] as const
   return (
@@ -146,18 +146,22 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
         <h2>Compensation</h2>
         <p>
           {c.eligible} comparable {c.eligible === 1 ? 'salary' : 'salaries'} · {c.currency} per year ·{' '}
-          {c.disclosed} of {d.relevant} {d.relevant === 1 ? 'posting' : 'postings'} with pay
+          {c.disclosed} of {d.relevant} {d.relevant === 1 ? 'posting' : 'postings'} with usable pay
+          fields
         </p>
         {c.p25 !== null && c.p75 !== null && c.median !== null ? (
           <div className="range">
-            <div className="track">
-              <i
-                style={{
-                  left: `${c.p75 === c.p25 ? 50 : (100 * (c.median - c.p25)) / (c.p75 - c.p25)}%`,
-                  transform: 'translateX(-50%)',
-                }}
-              />
-            </div>
+            {/* A zero-width IQR has no scale. Keep the values and their citations. */}
+            {c.p75 > c.p25 && (
+              <div className="track">
+                <i
+                  style={{
+                    left: `${(100 * (c.median - c.p25)) / (c.p75 - c.p25)}%`,
+                    transform: 'translateX(-50%)',
+                  }}
+                />
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
@@ -235,7 +239,7 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
             ? `Annual range: ${amount(r.band[0])} to ${amount(r.band[1])}`
             : 'Insufficient evidence for a salary recommendation.'}
         </p>
-        {!!r.skills.length && <p>Lead with {r.skills.join(', ')}.</p>}
+        {!!r.skills.length && <p>Suggested skills: {r.skills.join(', ')}.</p>}
         <p>{r.action}</p>
       </section>
       {n.warnings.map((x) => (
@@ -305,6 +309,9 @@ function Sources({ fact, b }: { fact: Evidence; b: Brief }) {
           <section key={p.id}>
             <strong>{p.title}</strong>
             <p>{[p.employer, p.location, p.created && date(p.created)].filter(Boolean).join(' · ')}</p>
+            {fact.id.startsWith('skill-') && (
+              <p>Extracted terms: {b.evidence.skill_mentions[p.id].join(', ')}</p>
+            )}
             {(p.salary_min !== null || p.salary_max !== null) && (
               <p>
                 {[...new Set([p.salary_min, p.salary_max])]

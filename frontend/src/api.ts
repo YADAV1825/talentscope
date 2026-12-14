@@ -74,6 +74,7 @@ export type Brief = {
   }
   evidence: {
     registry: Record<string, Evidence>
+    skill_mentions: Record<string, string[]>
     postings: {
       id: string
       source: string

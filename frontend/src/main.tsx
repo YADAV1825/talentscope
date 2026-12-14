@@ -7,7 +7,8 @@ import '@fontsource-variable/geist'
 import '@fontsource-variable/newsreader'
 import './style.css'
 
-// Guest evaluation doesn't need to load a third-party identity script.
+// Only guest-only builds skip Clerk. In "both" mode Clerk must resolve the
+// current identity before any history or run request can be made.
 const Authenticated = lazy(() => import('./session'))
 export function Session({
   getToken,

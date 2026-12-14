@@ -113,7 +113,12 @@ export function Intake({
               {currency || 'Preferences'}
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content sideOffset={10} collisionPadding={16} className="popover">
+              <Popover.Content
+                aria-label="Preferences"
+                sideOffset={10}
+                collisionPadding={16}
+                className="popover"
+              >
                 <label>
                   Preferred pay currency
                   <select value={currency} onChange={(e) => prefer(e.target.value)}>
@@ -132,7 +137,13 @@ export function Intake({
           </Popover.Root>
           <span className="divider" />
           <div className="flex items-center gap-2">
-            <Switch.Root id="review" className="switch" checked={review} onCheckedChange={toggle}>
+            <Switch.Root
+              id="review"
+              aria-label="Review plan"
+              className="switch"
+              checked={review}
+              onCheckedChange={toggle}
+            >
               <Switch.Thumb />
             </Switch.Root>
             <label htmlFor="review">Review plan</label>

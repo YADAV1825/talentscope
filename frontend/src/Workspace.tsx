@@ -102,6 +102,10 @@ export function Workspace({
   // Keep the navigation callback independent of the lifetime of an old mutation.
   useEffect(() => {
     generation.current = `${id}:${reset}`
+    // A late start response from a signed-out account must not rewrite the new session's URL.
+    return () => {
+      generation.current = ''
+    }
   }, [id, reset])
   const create = useMutation({
     mutationFn: (body: object) => api<Run>('/runs', { body }),
@@ -319,6 +323,8 @@ function Active({ id, api, restart }: { id: string; api: Api; restart: () => voi
   })
   const r = run.data
   const resume = useMutation({
+    // A refetch begun before submission could otherwise restore the old form after a 202.
+    onMutate: () => cache.cancelQueries({ queryKey: ['run', id] }),
     mutationFn: (body: object) => api<Run>(`${path}/resume`, { body }),
     onSuccess: (next) => cache.setQueryData(['run', id], next),
     // Recover authoritative pause state if a concurrent tab or double-click returns 409.
@@ -415,17 +421,22 @@ function FollowUp({
           submit({ ...payload, answers: form.getAll('answer') })
           return
         }
+        // An ATS title can contain commas ("Engineer, Payments"). Preserve
+        // the approved array even if the reviewer only changes the target.
         const titles = String(form.get('titles'))
-          .split(',')
+          .split('\n')
           .map((x) => x.trim())
+          .filter(Boolean)
         if (
+          !titles.length ||
           titles.length > 4 ||
-          titles.some((x) => !x || x.length > 100) ||
+          titles.some((x) => x.length > 100) ||
           new Set(titles.map((x) => x.toLowerCase())).size !== titles.length
         ) {
-          set('Enter up to four distinct titles, separated by commas.')
+          set('Enter one to four distinct titles, one per line, up to 100 characters each.')
           return
         }
+        set('')
         submit({
           ...payload,
           plan: {
@@ -442,8 +453,8 @@ function FollowUp({
         <>
           <p>Edit the scope before searching in {pause.country?.toUpperCase()}.</p>
           <label>
-            Job titles, separated by commas
-            <textarea name="titles" rows={2} required defaultValue={p.titles.join(', ')} />
+            Job titles, one per line
+            <textarea name="titles" rows={4} required defaultValue={p.titles.join('\n')} />
           </label>
           <label>
             Location
