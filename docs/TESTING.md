@@ -17,7 +17,7 @@ real graph tables, runs startup retention and keeps its synthetic threads.
 
 ```sh
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/migrations/001_runs.sql
-uv run pytest -q tests/test_api.py::test_restart
+uv run pytest -q
 ```
 
 `test_greenhouse.py` exercises the default source through the graph with HTTP fixtures:
@@ -27,9 +27,14 @@ transport. It covers both pauses, vague replies, separate owners' memory, 0, 1, 
 200, 201 and 500 ads, partial batches, sparse disclosure and altered evidence. `test_api.py`
 uses FastAPI TestClient, local RSA signatures and substituted verification keys, including
 concurrent resume and denial of other owners. Restart reconstructs app, pool and graph across
-three lifespans; it does not simulate a machine failure halfway through a write.
+three lifespans. The handoff test starts a second app against the same database and
+checks recovery, currency memory, and loss of the writer session. Another test drops
+the queued resume command to simulate a crash after admission. These are not machine
+power-loss tests. Use a fresh database to avoid quota counts from earlier fixture runs.
 
-`test_boundaries.py` checks normalisation, interpolation, retry and parsing failures.
+`test_boundaries.py` checks mixed pay units, interpolation, Unicode batches, aliases,
+confidence, outlook, retry and parsing failures. `test_samples.py` checks the two
+committed live artifacts offline, including registry membership and Markdown equality.
 `test_protocol.py` uses the real ChatOpenAI SDK, tool binding and schema parser but replaces
 HTTP replies. It rejects a 99-page action and forces editorial fallback. No paid inference
 or public postings are involved. This test accesses the SDK's private HTTP client **only**
@@ -63,7 +68,8 @@ Check Enter, Shift+Enter, focus indicators, reduced motion and long names manual
 After setting provider credentials, from `backend/`:
 
 ```sh
-RUN_LIVE=1 uv run pytest -q -m live
+RUN_LIVE=1 JOBS_PROVIDER=public uv run pytest -q -m live
+# Optional: overwrites the generated files in samples/. Review the diff.
 uv run python -m app.samples
 ```
 
@@ -75,11 +81,5 @@ the web app. Missing or thin coverage must be disclosed, never replaced by fixtu
 
 ## Verification record
 
-Python 3.12 (`uv`), PostgreSQL 17 (Supabase `us-east-1`), Node 24 (`npm`).
-
-- **Backend offline unit/graph/API/protocol tests (`uv run pytest -q`):** 42 passed, 2 skipped (`test_restart` requires `TEST_DATABASE_URL`, `test_live_clear` requires `RUN_LIVE=1`).
-- **Supabase PostgreSQL restart persistence (`TEST_DATABASE_URL=... uv run pytest -q`):** 40 passed, 1 skipped prior to final 2 mock-lease/coverage unit tests; verified pause -> `ConnectionPool` shutdown -> process restart -> `Command(resume=...)` completion against Supabase session pooler, plus live production Railway `restart-service` pause/resume of thread `#d724a638`.
-- **Live clear integration (`RUN_LIVE=1 JOBS_PROVIDER=public uv run pytest -q tests/test_live.py`):** 1 passed in 67.60s using Token Harbor `deepseek-v4.1-flash:free` and the 109-board public ATS panel.
-- **Sample generator (`uv run python -m app.samples`):** Produced verified real samples under `samples/clear-request/` (`Data Analyst, Bangalore` -> 4 matching postings) and `samples/ambiguous-request/` (`Engineer, Texas` -> `Software Engineer` / `Austin, Texas, USA` -> 22 matching postings, `USD 187,000.00` annual median).
-- **Frontend checks (`npm run lint && npm run build && CHROMIUM_PATH=/usr/bin/chromium npm test -- --fully-parallel`):** Clean Biome check, TypeScript typecheck, Vite build, and 4/4 Playwright responsive journeys (`1440x900`, `1280x720`, `768x1024`, `390x844`).
-- **Production Browser QA:** Verified guest workspace, live clear + ambiguous runs, reload mid-pause, controlled Railway restart mid-pause, Clerk Email OTP test logins (`eval.alpha+clerk_test`, `eval.beta+clerk_test`), 404 cross-owner isolation, sign-out cleanup, plan approval edits, niche bounded expansions, and JSON/Markdown exports. See [QA_REPORT.md](QA_REPORT.md).
+See [the final review](FINAL_TECHNICAL_REVIEW.md#verification-record) for exact local,
+live and hosted checks. [Deployment QA](QA_REPORT.md) describes the earlier revision.

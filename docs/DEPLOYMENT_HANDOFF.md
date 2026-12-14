@@ -1,8 +1,9 @@
 # Infrastructure handoff
 
-**Scope:** local application and deployment configuration are present. No cloud resources
-or public links were created here. Publish only `talentscope/`. The confidential source
-document lives outside it. Keep the existing Git history. The candidate supplies the recording.
+**Existing deployment:** use [Production setup](PRODUCTION_SETUP.md) and the
+[candidate release checklist](FINAL_TECHNICAL_REVIEW.md#release-handoff-for-gemini).
+The reference sequence below is for recreating the environment, not reprovisioning
+existing services. Only `talentscope/` belongs in Git. The candidate supplies the recording.
 
 ## Repository and versions
 
@@ -34,10 +35,11 @@ React 19.3.1, Clerk React 6.22.1, TypeScript 7.0.2 and Vite 8.4.3.
    `npm ci`. Run the [test commands](TESTING.md). Start `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000`
    from `backend/` and `npm run dev` from `frontend/`. Check `http://localhost:5173`.
 2. **Providers.** Use `TOKENHARBOUR_API` from [Token Harbor](https://tokenharbor.ai/docs/getting-started/quickstart)
-   and `JOBS_PROVIDER=greenhouse` (default, no job API key). On the original workstation `backend/.env`
+   and `JOBS_PROVIDER=public` (template and production, no job API key). On the original workstation `backend/.env`
    is an ignored symlink to the shared private workspace `.env`. Never overwrite it.
    Set the same variables in Railway's secret manager; the symlink does not ship.
-   Verify outbound HTTPS connectivity to `boards-api.greenhouse.io` and `tokenharbor.ai`.
+   Verify outbound HTTPS to `boards-api.greenhouse.io`, `api.ashbyhq.com`, `api.lever.co`,
+   `api.smartrecruiters.com`, the Clerk issuer and `tokenharbor.ai`.
    Check the [Greenhouse API](https://developers.greenhouse.io/job-board.html) and
    employer coverage before the demo. Confirm the configured
    model accepts `bind_tools` and strict `json_schema` via Chat Completions. An alternative
@@ -45,7 +47,7 @@ React 19.3.1, Clerk React 6.22.1, TypeScript 7.0.2 and Vite 8.4.3.
 3. **Real samples.** Both live runs are included. To refresh them, run
    `uv run python -m app.samples` in `backend/`. It requires a direct
    Bangalore route, a real Texas pause and non-empty evidence. Inspect both `brief.json`,
-   `brief.md`, `notes.json` and updated sample READMEs. If rejected, debug the actual
+   `brief.md`, `conversation.json`, `request.json`, `run-notes.json` and sample READMEs. If rejected, debug the actual
    country, role interpretation or provider error. Never fill in missing evidence manually.
    Check redirects and outputs for sensitive query parameters before publication.
 4. **GitHub.** Check `git status --short`, `git ls-files`, history and secret scanning,
@@ -62,13 +64,13 @@ React 19.3.1, Clerk React 6.22.1, TypeScript 7.0.2 and Vite 8.4.3.
    `auth.py` verifies RS256 via issuer JWKS, checks authorized party against exact CORS
    origins and rejects pending sessions. No Clerk secret is required. Test guest → sign-in →
    sign-out and two independent users. A guest's history is not transferred to an account.
-8. **Railway.** Use Dockerfile builder and `backend/` root. One replica, one Uvicorn worker,
+8. **Railway.** Use the GHCR image built from `backend/Dockerfile` by CI. One replica, one Uvicorn worker,
    persistent runtime, no scale-to-zero. Use the image CMD; Railway supplies `PORT`.
    Health check `/api/ready` with sufficient startup time for migrations (e.g. 120 s);
    `/api/health` is liveness only. Add backend environment below. Check `/docs`.
-   **Stop the previous instance before replacement**: the single-writer lease rejects
-   overlapping processes, including overlapping health-checked deployments. Schedule downtime
-   or drain and stop the old deployment manually. Do not run multiple production processes.
+   Drain active jobs first. A short deployment overlap can be handled by the watcher;
+   `/api/ready` permits the cutover before the writer lease is acquired. Check history
+   afterward. Do not scale beyond one steady-state replica.
 9. **Vercel.** Vite preset, root `frontend/`, Node 24, install `npm ci`, build `npm run build`,
    output `dist`. Set public variables before building. `vercel.json` provides SPA fallback;
    the frontend calls the Railway origin directly. Rebuild after any `VITE_` change.
@@ -124,7 +126,7 @@ Values that must agree between services are **origins**, without a path or trail
 |CLERK_ISSUER|Backend config|Required for `both` or `clerk`, HTTPS issuer|
 |CORS_ORIGINS|Backend config|Production required, JSON array e.g. `["https://your-app.vercel.app"]`; local `["http://localhost:5173"]`|
 |DATABASE_URL|Backend secret|Production required, optional locally, PostgreSQL URI|
-|JOBS_PROVIDER|Backend config|`greenhouse` default; leave as is for keyless public boards|
+|JOBS_PROVIDER|Backend config|`public` in template and production; code fallback `greenhouse` searches one provider|
 |ADZUNA_APP_ID, ADZUNA_APP_KEY|Backend secrets|Only for explicit `JOBS_PROVIDER=adzuna`; leave blank for Greenhouse|
 |TOKENHARBOUR_API|Backend secret|Required for Token Harbor. Exact spelling matters; never put it in Vite|
 |LLM_API_KEY|Backend secret|Required only for `openai` or `compatible`|
@@ -160,9 +162,8 @@ rotate tokens; the global cap and provider-side hard limits matter. Consider hos
 rate limits. A last-known-good image must match graph schema and database versions; back up
 first, stop the new instance and restore compatible versions if migration fails.
 
-**Pending:** Docker build (no local Docker), hosted provider connectivity, Clerk session,
-Supabase session pooling, public repo, Vercel and Railway, final audit and recording.
-Local Postgres and synthetic tests do not establish cloud connectivity.
+**Before release:** repeat hosted checks against the actual selected build.
+Local PostgreSQL and synthetic tests do not establish cloud connectivity.
 
 References: [Clerk React](https://clerk.com/docs/react/getting-started/quickstart),
 [Clerk JWT verification](https://clerk.com/docs/guides/sessions/manual-jwt-verification),

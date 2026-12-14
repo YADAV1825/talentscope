@@ -26,7 +26,7 @@ The pause node runs again, so it doesn't make paid calls.”
 **1:10–1:35 · `backend/app/agent/model.py` → `decide`; `backend/app/tools.py` → `make_tool`**
 
 “The model chooses a title through a bound search tool. I validate it against the plan
-before querying our 109 verified public ATS employer boards (Greenhouse primary with fail-open Ashby, Lever and SmartRecruiters adapters). There are at most two expansions. Retrying a timeout is a separate operation, not another expansion.”
+before searching a panel of 109 configured board endpoints. Run notes show which boards responded. There are at most two expansions. Retrying a timeout is a separate operation, not another expansion.”
 
 **1:35–2:00 · `backend/app/agent/routing.py` → `dispatch`, `coverage`; `backend/app/metrics.py` → `calculate`**
 
@@ -44,7 +44,7 @@ the number of candidates.” Show run notes and export.
 
 **2:30–2:40 · `backend/tests/test_graph.py`**
 
-“I test through 500 postings and partial batch loss. Next I'd compare these classifications
+“I use synthetic fixtures to test 500 postings and partial batch loss. Next I'd compare these classifications
 with recruiter labels.” Stop recording. Check audio and link permissions.
 
 For the live interview, start the normal API and frontend, never `tests.ui_server`. Ask

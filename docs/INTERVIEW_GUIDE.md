@@ -50,7 +50,8 @@ prompts to explain the code in your own words. Trace one run in [the diagram](GR
     across threads. Neither is a vector search index.
 19. **What if the service restarts?** PostgreSQL preserves pauses and final reports.
     `Runner.finish` can recognize a checkpointed pause or final output. Other interrupted
-    work fails visibly to avoid blindly replaying a paid request. In-memory data disappears.
+    work fails visibly to avoid blindly replaying a paid request. A running snapshot's
+    `consumed_pause_id` prevents restoring an already accepted pause. In-memory data disappears.
 
 ## Model and search
 
@@ -61,7 +62,8 @@ prompts to explain the code in your own words. Trace one run in [the diagram](GR
     page count and radius are constrained by `routing.policy`, not freely chosen.
 22. **What if there is no tool call?** Reject missing, multiple or wrong calls and invalid
     `Query` values. `Analyst.checked` allows a second attempt, then a safe failure.
-    There is no disguised keyword-search fallback.
+    The initial decision must succeed. A later failure can route to metrics with a warning
+    if prior jobs exist. There is no disguised keyword-search fallback.
 23. **How do you avoid repeated searches?** `policy` checks prior title/window/radius
     combinations and prefers unused titles. If the approved scope permits no new search,
     the graph reports the shortfall instead of replaying an identical request.
@@ -125,12 +127,14 @@ prompts to explain the code in your own words. Trace one run in [the diagram](GR
     uses all eligible per-job amounts after fan-in.
 43. **How is confidence assigned?** `brief.confidence` requires support and coverage.
     Below 5 or 20% is Low. At least 25 and 50% with complete processing can be High.
-    A very wide pay spread overrides this. These are documented rules, not probabilities.
+    Public boards cap at Medium. A very wide or zero interquartile spread, or fewer than two
+    named pay sources, makes salary confidence Low. These rules are not probabilities.
 44. **What does “Hard to fill” mean?** `brief.outlook` requires at least 50 matching ads,
     15 employers and 25 recent ads. That's an advertising-pressure proxy. It cannot show
     the supply of qualified applicants or a hiring timeline.
 45. **Is an empty market favourable?** No. Empty successful retrieval gives a provisional
-    Competitive planning assumption and null pay. A failed data source gives no report.
+    Competitive planning assumption and null pay. If no source responds on the first
+    search, the run fails. Individual board outages appear as warnings.
 46. **How can someone audit a skill?** Follow `evidence_id` to the registry, inspect the
     source IDs, join to `postings` and `skill_mentions`, then apply the alias table. The
     report drawer shows the supporting ads and calculation method.
@@ -156,7 +160,8 @@ prompts to explain the code in your own words. Trace one run in [the diagram](GR
     and cancels stale reads via `AbortSignal`. It survives proxy timeouts and refresh.
     It trades more requests for simpler recovery; progress comes from graph updates.
 53. **What does readiness prove?** `main.py:ready` checks provider configuration and the
-    database connection. A real search is still needed to verify billing, API rights and model access.
+    database connection. It permits cutover before the lease is acquired. Check history for
+    admission. A real search is still needed to verify API rights and model access.
 54. **Which tests actually use external services?** `tests/test_live.py` requires explicit
     live opt-in. `test_protocol.py` exercises actual SDK parsing with mocked HTTP. `test_restart`
     uses real PostgreSQL with mocked providers. The web journeys use the fixture server.
@@ -173,5 +178,6 @@ prompts to explain the code in your own words. Trace one run in [the diagram](GR
     broadening changes the filter and fetches any missing details, not the employer list.
 58. **How do you handle a panel's bias?** Read the board list in the run notes. Confidence
     is capped at Medium. A small sample might reflect employer selection rather than
-    weak demand. Only single structured ranges are used; ambiguous periods do not enter
-    quartiles. Verify pay geography before using an ad with several cities.
+    weak demand. The code selects at most one structured range per ad. Greenhouse
+    USD base pay without a stated period is assumed annual. Verify pay geography
+    before using an ad with several cities.

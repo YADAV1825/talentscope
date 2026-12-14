@@ -21,15 +21,15 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
 |---|---|---|
 |owner, request, review_plan|Runner.start|intake preference namespace, intent, dispatch, notes, approval edge; owner is hashed|
 |currency|start, intake, plan|explicit request > chosen or stored preference > country; metrics filter|
-|started|intake|UTC anchor for recency and report date|
+|started|execute_job_tools|UTC start of first search, after any human delay; fixed for recency and report date|
 |provider, boards, interrupted|intake and execution|tool configuration, successful board tokens and incomplete fetch flag; used for policy, coverage and attribution|
-|exchanges, rounds|intake, clarify_user|reassessment and notes; two pauses maximum|
+|exchanges, rounds|intake, clarify_user|reassessment and notes; two clarification pauses maximum, plus optional plan approval|
 |intent|assess_clarity|clarity, planning, policy and extraction; role, place, country, seniority, mode, date ceiling, flexibility, questions and variants|
 |plan|generate_search_plan, approval|policy, dispatch and report; bounded, unique titles|
-|options, query|broaden_search, decide_tool_calls|allowed next action and validated tool arguments, no raw messages|
+|options, query|broaden_search, decide_tool_calls|`SearchOptions` and validated tool arguments; null query skips a failed expansion, never invokes the tool|
 |attempts|intake, execute_job_tools, assess_search_coverage|immutable replacement of latest count; policy and notes|
 |jobs, fresh|intake and execution|ID map of normalized postings, and only IDs new to this attempt for dispatch|
-|invalid, warnings|intake and execution|malformed row count and partial acquisition; coverage and report|
+|invalid, warnings|intake, tool decision and execution|malformed row count and partial acquisition; coverage and report|
 |rows|analyse_batches|only parallel field; sorted union by posting ID; conflicting writes fail. Missing = failed, null = irrelevant, empty list = relevant without skills|
 |metrics|calculate_market_metrics|domain numbers and registry for synthesis|
 |brief, markdown|generate_structured_brief, validate_and_render|final checkpoint, API and downloads; never expose an unfinished report|
@@ -42,20 +42,23 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
    with guidance. The interrupt node itself only collects answers. Resume passes the saved
    UUID and consumes the current interrupt ID under the admission lock.
 2. The default plan uses 30 days and targets 30 matches. Explicit days replace that window.
-   Approval fixes a ceiling; edited locations remain in the original country. Location edits
-   are syntactically checked, not independently geocoded. The model chooses one allowed
+   Approval fixes a ceiling; the country code stays fixed. Edited place text is
+   syntactically checked, not independently geocoded. The model chooses one allowed
    title per search. When possible, favour unused synonyms and widen to 60/90 days.
    Greenhouse uses place labels (radius 0). Only the optional Adzuna adapter supports
    distance, expanding 10 km to 25/50 km only with location flexibility. Country never changes.
    A variant is an alternate retrieval query, not proof of a wider result set.
-3. At most three distinct logical searches. One call can read up to ten pages of 50.
-   A final partial page may be overfetched; at most 500 raw rows enter processing.
-   This bounds cost even when the target cannot be reached. A 12-second HTTP timeout,
+3. At most three distinct logical searches. `pages` limits tool output in groups of 50.
+   A final partial page may be overfetched; at most 500 tool-result rows enter graph processing.
+   In public mode that count is **after** within-call panel deduplication. It does not
+   count the potentially much larger indexes, detail requests, or all provider duplicates.
+   This bounds classification volume even when the target cannot be reached. A 12-second HTTP timeout,
    at most two transport retries, jitter and a 15-second backoff ceiling are separate from
    expansion. Abort rather than retry earlier than a long Retry-After. Later acquisition
    failure retains previous pages and stops expansion. A wholly malformed first page fails.
-4. Dedup uses ID, URL (strip query for path-identified ad redirects), or equal folded
-   employer/title/location plus ≥80-character snippets with SequenceMatcher ratio ≥0.96.
+4. Dedup uses provider-qualified ID, URL (remove tracking, preserve identifiers such as
+   `ashby_jid`), or equal normalized employer/title/location plus ≥80-character snippets
+   with SequenceMatcher ratio ≥0.96. Only the duplicate check strips legal suffixes.
    First observation wins. No employer guessing. Exact repeats from later queries are free
    of additional model work. The search adapter enforces the date window; the LLM judges
    location and job fit from returned text, not independent coordinates.
@@ -67,17 +70,37 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
    Three concurrent workers per graph; six shared model slots. Each model operation has
    two tries, 40-second client timeout per try. These are per-call bounds, not a wall-clock SLA.
 6. The barrier checks **classified relevant IDs**, not API totals. Failed rows remain outside
-   all denominators and are reported. An entirely failed extraction stops. Zero successful
+   the relevant sample and are reported; the demand grade counts them against coverage.
+   An entirely failed extraction stops. Zero successful
    search hits instead produces a provisional brief with null pay. Expansion stops on target,
    exhausted search or row budget, partial acquisition, or no allowed new query.
 7. The editor selects approved values and a qualitative action. A bad response gets one
-   retry then a deterministic editorial fallback. Intake and tool failure cannot safely use
-   that fallback. Validation rebuilds the report from the observations and selected choices,
+   retry then a deterministic editorial fallback. Intake and initial tool failure stop.
+   When a subsequent tool decision fails with prior evidence, a separate edge goes to
+   metrics with a warning and no fictitious attempt. Validation rebuilds the report from the observations and selected choices,
    comparing facts, wording, recommendations and evidence before rendering Markdown.
 
 ## Public board sampling
 
-`JOBS_PROVIDER=greenhouse` is the local default (no job API credentials required), while production uses `JOBS_PROVIDER=public` (`PublicMarketPanel`) combining **78 Greenhouse boards** (primary) with fail-open secondary adapters across **24 Ashby**, **2 Lever**, and **5 SmartRecruiters** employer boards (**109 total boards**). Greenhouse/Ashby/Lever/SmartRecruiters have no global cross-company search endpoint; the panel retrieves public indexes, caches them for 15 minutes in process (`60s` transient failure cooldown), filters by `first_published`/`publishedAt`/`releasedDate`, deadline, place labels/metadata, and whole title tokens, then fetches matching job details (`pay_transparency=true` on Greenhouse) for the newest `pages × 50` candidates. Cached details are retained across refreshes when `updated_at` matches. There are at most 12 concurrent Greenhouse requests and <= 4 SmartRecruiters detail requests per refresh. A missing or degraded secondary ATS is disclosed with warnings while Greenhouse keeps running. An all-board outage fails closed.
+The template and production select `JOBS_PROVIDER=public`. Without this setting,
+`Settings` selects Greenhouse only. `PublicMarketPanel` fans out to **109 configured
+endpoints**, not necessarily 109 distinct employers. Successful boards listed in the
+notes are the union over attempts. There is no global market-size estimate.
+
+|Provider|Boards / inner workers|Dates, selection and limitations|
+|---|---|---|
+|Greenhouse|78 / 12|`first_published`, deadline and prospect filters. Fetch `pay_transparency=true` details; reuse unchanged `updated_at` versions.|
+|Ashby|24 / 8|`publishedAt`, listed rows with inline excerpts. Use one Salary component or a uniquely place-matched tier.|
+|Lever|2 / 4|`createdAt` milliseconds (creation is a publication proxy), inline text and `salaryRange`.|
+|SmartRecruiters|5 / 4|`releasedDate`, at most three pages of 100 per country and board. Refresh details with the index; no salary extraction.|
+
+Each adapter locks its cache during a search. This prevents duplicate refreshes but
+can delay simultaneous runs. Successful indexes last 15 minutes; individual failures
+normally cool down for 60 seconds. Title tokens for the current query precede earlier
+titles, then newer ads rank first. Each provider can select up to `pages × 50`
+candidates before composite sorting, deduplication and truncation. Failed boards
+trigger warnings; missing selected details stop expansion. No responding boards
+or a first search with detail failures and no usable results fails the run.
 
 Location aliases include Bangalore/Bengaluru. Statewide Texas searches include the state
 label and several major cities. Country labels are checked where present; missing qualifiers,
@@ -109,9 +132,11 @@ analysed = irrelevant + relevant
 - **Pay:** known non-predicted, positive, ordered bounds count as disclosed even if not
   comparable. A lone bound is a point; two bounds give a midpoint. Exclude unknown periods
   and other currencies for pay statistics. Annual factors are 1, 12 and 40 × 52 for annual,
-  monthly and hourly. Greenhouse uses a single structured pay range, dividing cents by 100.
-  Multiple tiers are omitted. Hourly and monthly labels take precedence over annual or
-  base salary labels. Other periods are unknown. Unlabelled Adzuna amounts are assumed annual and local; its schema
+  monthly and hourly. Greenhouse divides cents by 100, rejects competing ranges and
+  can isolate a named base from bonus/variable/OTE components. Explicit recognized
+  unit conflicts stay unknown; a USD base salary without a stated period is assumed
+  annual. Lever `per-hour-wage` and `per-year-salary` map to hourly and annual;
+  `bi-week-salary` is not converted. Unlabelled Adzuna amounts are assumed annual and local; its schema
   confirms local currency, not a universal period guarantee. No inferred pay from snippets.
   Sort individual annual observations and interpolate between adjacent values at `(n−1)p`
   for p = .25, .50, .75. Round results to cents. A singleton has equal quartiles.
@@ -122,11 +147,14 @@ analysed = irrelevant + relevant
   Demand coverage = relevant/unique retrieved; recent uses recent count and dated/relevant;
   employer uses leader count and named/relevant; skill uses mentions and share; disclosure
   and salary use disclosed or comparable counts divided by relevant. If P75 exceeds twice
-  P25, pay confidence is Low regardless of count. Only Medium or High supports the IQR band.
-- **Outlook:** ≥50 matches, ≥15 employers and ≥25 recent ads → Hard to fill. ≥10 matches,
-  1–4 named employers, ≥10 dated and <25% recent → Favourable. Otherwise Competitive,
+  P25, P25 equals P75, or fewer than two named employers support the pay sample,
+  pay confidence is Low regardless of count. Only Medium or High supports the IQR band.
+- **Outlook:** ≥50 matches, ≥15 employers and ≥25 recent ads → Hard to fill. Otherwise
+  Favourable requires ≥10 matches, 1–4 named employers, all dated, <25% recent,
+  no majority employer, no acquisition/target shortfall and at least Medium demand
+  confidence. Otherwise Competitive,
   including a neutral planning assumption for sparse evidence. Provisional if limited,
-  demand confidence Low, <10 matches or dated ads, or no named employers. A one-page
+  demand confidence Low, a majority employer, <10 matches or dated ads, or no named employers. A one-page
   search may understate pressure. This is a demand proxy; never infer actual supply or hiring time.
 
 ## Official references

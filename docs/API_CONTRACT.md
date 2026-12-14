@@ -6,7 +6,7 @@ requests except probes need either `Authorization: Bearer <Clerk session JWT>` o
 
 |Method and route under /api|Result|
 |---|---|
-|GET /health, /ready|process liveness, then persistence and provider configuration (503 if incomplete)|
+|GET /health, /ready|process liveness, then database connection if configured and model configuration. During handoff readiness may pass before admission. No live provider call.|
 |POST /runs|202 Run; `{request, request_id: UUID, review_plan?: boolean, currency?: string}`. Reuse the same request_id to retry.|
 |GET /runs/{id}|Run with latest status, progress events, safe error and optional pause|
 |POST /runs/{id}/resume|202 Run; `{pause_id, answers: string[]}` in question order or `{pause_id, plan: {titles,location,days,target}}`|

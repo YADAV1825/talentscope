@@ -1,6 +1,7 @@
 # Production Setup and Operations Record
 
-> Zero secret values, API keys, or database passwords appear in this file. All sensitive values live exclusively in platform secret managers.
+> Deployment operator's record. Hosted settings are not all observable from source.
+> See [release handoff](FINAL_TECHNICAL_REVIEW.md#release-handoff-for-gemini) before changing an image.
 
 ## Service Topology
 
@@ -30,12 +31,12 @@
 
 ## Backend Deployment & Rolling Lease Handoff (Railway)
 
-- **Build & Delivery Pipeline:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff, backend `pytest`, Biome, TypeScript check, and Vite build on every push to `main`, then publishes `ghcr.io/yadav1825/talentscope-api:<sha>` (linked to public repo). Railway `talentscope-api` deploys immutable SHA image tags (`uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1`).
+- **Build & delivery:** GitHub Actions (`.github/workflows/ci.yml`) runs Ruff, offline `pytest`, Biome, TypeScript and Vite. A successful push to `main` publishes GHCR `latest` and a commit-SHA tag. CI does not select the Railway image. Pin the intended `ghcr.io/yadav1825/talentscope-api:<sha>` and verify its digest. Docker runs `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1`.
 - **Service Settings:**
   - Single replica (`iad: 1`), `sleepApplication: false`, `overlapSeconds: 0`, `drainingSeconds: 20`, `healthcheckPath: /api/ready`, `healthcheckTimeout: 120`, `restartPolicyType: ON_FAILURE`.
-- **Zero-Downtime Rolling Advisory Lease Handoff:**
+- **Rolling advisory lease handoff (brief waits or failures possible):**
   - Railway keeps the outgoing replica active until the incoming container answers `/api/ready` (`200 OK`), then sends `SIGTERM`. Holding startup indefinitely behind `pg_try_advisory_lock(884314108)` would deadlock deployments.
-  - `persistence.py` tries the advisory lock at boot; if held by a draining predecessor, the container answers `/api/ready` (`200`), starts a background lease watcher, and gates every run read/write on `Repository.require_lease(timeout=25)` so state reloads after the outgoing container shuts down and permanent dual-replica scaling fails closed (`503`).
+  - The reviewed candidate's `Repository.start` tries once, then one watcher retries for up to 30s. Run requests wait on a condition (25s wait budget) or return `503`. Only the holder loads snapshots, runs versioned LangGraph setup, prunes and recovers. An initialization error or detected closed session blocks admission. Restart after session loss. During cutover `/api/ready` may be `200` before acquisition: also check owner-scoped history.
 - **Configured Backend Environment Variables (keys only):**
   - `ENVIRONMENT=production`
   - `AUTH_MODE=both`
@@ -51,7 +52,7 @@
 ## Frontend Hosting & Deployment Protection (Vercel)
 
 - **Root Directory:** `frontend/` (`Node 24.x`, Vite SPA).
-- **SPA Fallback (`frontend/vercel.json`):** Rewrites non-file paths to `/index.html`; sets strict security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`, `Permissions-Policy`) without exposing backend origins or keys.
+- **SPA fallback (`frontend/vercel.json`):** Only a rewrite to `/index.html` is configured in this file. The Railway API origin and Clerk publishable key are public by design. The reviewed hosted root returned HSTS; no additional custom response headers are claimed.
 - **Deployment Protection:** Vercel SSO protection scoped to `preview` deployments only so the production URL `https://talentscope-three.vercel.app` is publicly accessible to evaluators without Vercel sign-in.
 - **Frontend Environment Variables (public browser config):**
   - `VITE_API_BASE=https://talentscope-api-production.up.railway.app`
@@ -70,7 +71,7 @@
 
 ## Operational Limits & Cost Risks
 
-1. **Public Cost Controls:** `STARTS_PER_MINUTE=5`, `GUEST_DAILY=3`, `USER_DAILY=15`, `GLOBAL_DAILY=50`, `EXPIRY_DAYS=14`, `max_concurrency=3` per run, <=2 search expansions, <=500 retrieved postings/run.
+1. **Public cost controls:** `STARTS_PER_MINUTE=5`, `GUEST_DAILY=3`, `USER_DAILY=15`, `GLOBAL_DAILY=50`, `EXPIRY_DAYS=14`, `max_concurrency=3` per run, ≤2 search expansions, ≤500 admitted tool-result rows/run. Provider HTTP traffic can be much larger. Expiry blocks reads immediately; startup performs physical pruning.
 2. **Hosting / Tier Caveats:**
    - Clerk runs on a free Development instance (supports `*.vercel.app` cleanly without a paid custom domain, subject to Clerk dev session limits and development-mode warning banner). Production Clerk instances require a custom DNS domain.
    - Railway Hobby/Trial compute and Supabase Free tier incur ongoing usage beyond free monthly credits or pause after inactivity on unbilled tiers.
