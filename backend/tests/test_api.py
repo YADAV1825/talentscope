@@ -198,3 +198,49 @@ def test_clarification_stage_not_duplicated():
         complete(c, path, payload)
         stages = [e["stage"] for e in c.get(path + "/events").json()]
         assert stages.count("Reviewed hiring scope") == 1
+
+
+def test_advisory_lease_handoff_and_split_brain_guard(monkeypatch):
+    from app.persistence import Repository
+
+    monkeypatch.setattr("app.persistence.time.sleep", lambda *_: None)
+    clock = [0.0]
+
+    def fake_mono():
+        clock[0] += 0.3
+        return clock[0]
+
+    monkeypatch.setattr("app.persistence.time.monotonic", fake_mono)
+
+    class FakeResult:
+        def __init__(self, row=None, rows=None):
+            self._row = row
+            self._rows = rows or []
+
+        def fetchone(self):
+            return self._row
+
+        def __iter__(self):
+            return iter(self._rows)
+
+    class FakeDB:
+        def __init__(self, responses):
+            self.responses = list(responses)
+
+        def execute(self, sql, params=None):
+            if "pg_try_advisory_lock" in sql:
+                ok = self.responses.pop(0) if self.responses else False
+                return FakeResult(row={"acquired": ok})
+            if "SELECT snapshot" in sql:
+                return FakeResult(rows=[])
+            return FakeResult()
+
+    handoff = Repository(FakeDB([False, False, True]))
+    assert not handoff.lease_acquired
+    handoff.require_lease(timeout=5)
+    assert handoff.lease_acquired and not handoff.lease_failed
+
+    blocked = Repository(FakeDB([False]))
+    with pytest.raises(RuntimeError, match="one TalentScope process"):
+        blocked.require_lease(timeout=1)
+    assert blocked.lease_failed and not blocked.lease_acquired

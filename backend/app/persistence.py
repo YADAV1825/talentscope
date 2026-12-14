@@ -4,6 +4,8 @@ Run projections are bounded by retention and the global daily limit. At larger s
 replace the in-process index and lock with transactional claims and a worker queue.
 """
 
+import logging
+import threading
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -28,14 +30,73 @@ class Repository:
         self.lock = RLock()
         self.db = db
         self.records = {}
+        self.lease_acquired = db is None
+        self.lease_failed = False
+        self.on_lease = None
+        self._closing = False
         if db:
-            for row in db.execute("SELECT snapshot FROM talent.runs"):
-                record = Record.model_validate(row["snapshot"])
-                self.records[record.id] = record
+            self.try_lease()
+
+    def _load(self):
+        self.records = {}
+        for row in self.db.execute("SELECT snapshot FROM talent.runs"):
+            record = Record.model_validate(row["snapshot"])
+            self.records[record.id] = record
+
+    def try_lease(self) -> bool:
+        """Acquire the single-writer advisory lock and load committed run snapshots."""
+        with self.lock:
+            if self.lease_acquired:
+                return True
+            if not self.db:
+                self.lease_acquired = True
+                return True
+            row = self.db.execute("SELECT pg_try_advisory_lock(884314108) AS acquired").fetchone()
+            if not row or not row["acquired"]:
+                return False
+            self._load()
+            self.lease_acquired = True
+            self.lease_failed = False
+            if self.on_lease:
+                self.on_lease()
+            logging.info('{"event": "lease_acquired"}')
+            return True
+
+    def require_lease(self, timeout=25):
+        """Wait out a draining predecessor during zero-downtime rolling deploys, else fail closed."""
+        with self.lock:
+            if self.lease_acquired:
+                return
+            deadline = time.monotonic() + timeout
+            while not self._closing and not self.try_lease():
+                if time.monotonic() >= deadline:
+                    self.lease_failed = True
+                    raise RuntimeError("Run only one TalentScope process per database")
+                time.sleep(0.25)
+            if self._closing and not self.lease_acquired:
+                raise RuntimeError("Service is shutting down.")
+
+    def start_handoff_watcher(self, timeout=30):
+        """Claim the lease in background once Railway sends SIGTERM to the previous replica."""
+        if self.lease_acquired or not self.db:
+            return
+
+        def watch():
+            try:
+                self.require_lease(timeout=timeout)
+            except Exception:
+                self.lease_failed = True
+                logging.error('{"event": "lease_handoff_failed"}')
+
+        threading.Thread(target=watch, name="lease-handoff", daemon=True).start()
+
+    def stop(self):
+        self._closing = True
 
     def save(self, run):
         """Publish only after durability. UI reads never observe a half-updated pause."""
         with self.lock:
+            self.require_lease()
             if self.db:
                 self.db.execute(
                     """INSERT INTO talent.runs(id,owner_key,request_id,created,snapshot)
@@ -52,14 +113,16 @@ class Repository:
 
     def prune(self, saver, days):
         """Remove expired threads on startup, including the retained job snippets."""
-        cutoff = datetime.now(UTC) - timedelta(days=days)
-        expired = [key for key, run in list(self.records.items()) if run.created < cutoff]
-        for key in expired:
-            saver.delete_thread(str(key))
-        if self.db and expired:
-            self.db.execute("DELETE FROM talent.runs WHERE id = ANY(%s)", (expired,))
-        for key in expired:
-            del self.records[key]
+        with self.lock:
+            self.require_lease()
+            cutoff = datetime.now(UTC) - timedelta(days=days)
+            expired = [key for key, run in list(self.records.items()) if run.created < cutoff]
+            for key in expired:
+                saver.delete_thread(str(key))
+            if self.db and expired:
+                self.db.execute("DELETE FROM talent.runs WHERE id = ANY(%s)", (expired,))
+            for key in expired:
+                del self.records[key]
 
 
 def checkpoint_serializer():
@@ -102,17 +165,19 @@ def persistence(settings):
             uri, min_size=1, max_size=5, kwargs=kwargs, configure=configure, open=False
         ) as pool,
     ):
-        # Briefly wait out a draining old container on Railway before rejecting startup.
-        deadline = time.monotonic() + 15
-        while not db.execute("SELECT pg_try_advisory_lock(884314108) AS acquired").fetchone()[
-            "acquired"
-        ]:
-            if time.monotonic() >= deadline:
-                raise RuntimeError("Run only one TalentScope process per database")
-            time.sleep(0.5)
         pool.wait(timeout=15)
         saver = PostgresSaver(pool, serde=serde)
         store = PostgresStore(pool)
-        saver.setup()
-        store.setup()
-        yield Repository(db), saver, store
+        # Skip repeated DDL setup locks on warm rolling restarts once tables already exist.
+        schema_row = db.execute(
+            "SELECT to_regclass('talent_graph.checkpoints') AS c, to_regclass('talent_graph.store') AS s"
+        ).fetchone()
+        if not schema_row or not schema_row["c"]:
+            saver.setup()
+        if not schema_row or not schema_row["s"]:
+            store.setup()
+        repo = Repository(db)
+        try:
+            yield repo, saver, store
+        finally:
+            repo.stop()

@@ -35,11 +35,21 @@ def create_app(settings=None, *, analyst=None, search=None):
     @asynccontextmanager
     async def lifespan(app):
         with persistence(settings) as (repo, saver, store), httpx.Client() as client:
-            repo.prune(saver, settings.expiry_days)
+            if repo.lease_acquired:
+                repo.prune(saver, settings.expiry_days)
             # A checkpointed report remains readable if a local operator removes a key.
             model = analyst or (Analyst(settings) if settings.configured else None)
             graph = build_graph(model, search or make_tool(settings, client), saver, store)
-            app.state.runner = Runner(repo, graph, settings, enabled=model is not None)
+            runner = Runner(repo, graph, settings, enabled=model is not None)
+            if not repo.lease_acquired:
+                repo.on_lease = lambda: (
+                    repo.prune(saver, settings.expiry_days),
+                    runner.recover(),
+                )
+                # Railway zero-downtime deploys keep the previous replica live until /api/ready
+                # succeeds, so finish acquiring the writer lease right as the predecessor drains.
+                repo.start_handoff_watcher()
+            app.state.runner = runner
             try:
                 yield
             finally:
@@ -75,8 +85,8 @@ def create_app(settings=None, *, analyst=None, search=None):
     @app.get("/api/ready")
     def ready():
         runner = app.state.runner
-        if not runner.enabled:
-            raise HTTPException(503, "Missing provider configuration.")
+        if not runner.enabled or runner.repo.lease_failed:
+            raise HTTPException(503, "Service is not ready.")
         if runner.repo.db:
             runner.repo.db.execute("SELECT 1")
         return {"ready": True}
@@ -87,14 +97,7 @@ def create_app(settings=None, *, analyst=None, search=None):
 
     @app.get("/api/history")
     def history(owner: Owner) -> list[Run]:
-        runner = app.state.runner
-        with runner.repo.lock:
-            values = [
-                v
-                for v in runner.repo.records.values()
-                if v.owner == owner and not runner.expired(v)
-            ]
-            return [v.public() for v in sorted(values, key=lambda r: r.created, reverse=True)[:30]]
+        return app.state.runner.history(owner)
 
     @app.get("/api/runs/{key}")
     def status(key: UUID, owner: Owner) -> Run:

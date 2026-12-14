@@ -40,14 +40,28 @@ class Runner:
         self.repo, self.graph, self.settings = repo, graph, settings
         self.executor = ThreadPoolExecutor(max_workers=3)
         self._futures = set()
+        if self.repo.lease_acquired:
+            self.recover()
+
+    def recover(self):
         # Never blindly replay a paid call after process loss. Recover completed checkpoints
         # or published pauses; interrupt IDs make stale browser responses safe to reject.
-        for r in list(repo.records.values()):
-            if r.status in ("created", "running"):
-                self.finish(r, recovery=True)
+        with self.repo.lock:
+            for r in list(self.repo.records.values()):
+                if r.status in ("created", "running"):
+                    self.finish(r, recovery=True)
+
+    def history(self, owner):
+        with self.repo.lock:
+            self.repo.require_lease()
+            values = [
+                v for v in self.repo.records.values() if v.owner == owner and not self.expired(v)
+            ]
+            return [v.public() for v in sorted(values, key=lambda r: r.created, reverse=True)[:30]]
 
     def owned(self, key, owner):
         with self.repo.lock:
+            self.repo.require_lease()
             r = self.repo.records.get(key)
             if not r or r.owner != owner:
                 raise HTTPException(404, "Analysis not found.")
@@ -60,6 +74,7 @@ class Runner:
 
     def start(self, body: Start, owner):
         with self.repo.lock:
+            self.repo.require_lease()
             now = datetime.now(UTC)
             records = list(self.repo.records.values())
             fingerprint = sha256(body.model_dump_json().encode()).hexdigest()
