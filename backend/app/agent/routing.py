@@ -75,6 +75,9 @@ def policy(state: State):
     ceiling = plan.days if state["review_plan"] else intent.max_days or 90
     days = min(ceiling, plan.days * (1 + len(history)))
     radius = 10 if not intent.flexible_radius else [10, 25, 50][len(history)]
+    if state.get("provider") == "greenhouse":
+        # The board publishes location labels, not coordinates.
+        radius = 0
     used = {
         fold(a.query.title) for a in history if a.query.days == days and a.query.radius == radius
     }
@@ -110,7 +113,7 @@ def coverage(state: State):
         and len(state["attempts"]) < 3
         and sum(a.retrieved for a in state["attempts"]) < 500
         and policy(state)["allowed_titles"]
-        and not state["warnings"]
+        and not state["interrupted"]
     ):
         return "broaden_search"
     return "calculate_market_metrics"

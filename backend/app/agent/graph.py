@@ -26,6 +26,9 @@ def build_graph(model, tool, checkpointer, store):
         pref = store.get(namespace, "display")
         return {
             "started": datetime.now(UTC),
+            "provider": (tool.metadata or {})["provider"],
+            "boards": [],
+            "interrupted": False,
             "currency": s.get("currency") or (pref.value["currency"] if pref else None),
             "rounds": 0,
             "exchanges": [],
@@ -86,23 +89,31 @@ def build_graph(model, tool, checkpointer, store):
     def execute_job_tools(s: State):
         query = s["query"]
         try:
-            result = tool.invoke(query.model_dump())
+            # A wider time window should also find older ads under earlier titles.
+            # Only validated, already-executed queries enter this private tool context.
+            prior_titles = [a.query.title for a in s["attempts"]]
+            result = tool.invoke(
+                query.model_dump(), config={"configurable": {"prior_titles": prior_titles}}
+            )
         except RunError:
             if not s["jobs"]:
                 raise
             result = {"results": [], "partial": True}
         notes = (
-            ["Search interrupted; only previously retrieved pages are included."]
+            ["Search interrupted; only successfully retrieved postings are included."]
             if result["partial"]
             else []
         )
+        notes.extend(result.get("warnings", []))
         remaining = 500 - sum(a.retrieved for a in s["attempts"])
         raw = result["results"][:remaining]
         fresh = []
         now = fetched_at()
         for row in raw:
             try:
-                fresh.append(normalize(row, query.country, now))
+                fresh.append(
+                    row if s["provider"] == "greenhouse" else normalize(row, query.country, now)
+                )
             except (ValueError, TypeError, AttributeError):
                 continue
         if raw and not fresh and not s["jobs"]:
@@ -121,7 +132,9 @@ def build_graph(model, tool, checkpointer, store):
             "jobs": jobs,
             "fresh": [k for k in jobs if k not in s["jobs"]],
             "attempts": s["attempts"] + [attempt],
-            "warnings": s["warnings"] + notes,
+            "warnings": list(dict.fromkeys(s["warnings"] + notes)),
+            "boards": sorted(set(s["boards"]) | set(result.get("boards", []))),
+            "interrupted": result["partial"],
             "invalid": s["invalid"] + len(raw) - len(fresh),
         }
 

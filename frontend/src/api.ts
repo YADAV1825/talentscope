@@ -28,6 +28,7 @@ export type Evidence = {
   method: string
 }
 export type Brief = {
+  source: string
   role: string
   location: string
   generated: string
@@ -75,6 +76,7 @@ export type Brief = {
     registry: Record<string, Evidence>
     postings: {
       id: string
+      source: string
       title: string
       employer: string | null
       location: string

@@ -5,8 +5,8 @@ import {
   ArrowUpRight,
   ChartNoAxesColumn,
   CodeXml,
+  PenTool,
   SlidersHorizontal,
-  Stethoscope,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -51,7 +51,7 @@ function Horizon() {
 const examples = [
   { Icon: ChartNoAxesColumn, text: 'Data Analyst in Bangalore' },
   { Icon: CodeXml, text: 'Senior Software Engineer in Austin, Texas' },
-  { Icon: Stethoscope, text: 'Registered Nurse in London, UK' },
+  { Icon: PenTool, text: 'Product Designer in London, UK' },
 ]
 export function Intake({
   submit,

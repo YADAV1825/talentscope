@@ -252,8 +252,8 @@ export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
               </p>
               <h3>Check the evidence</h3>
               <p>
-                Open a finding to inspect its sources. The brief reflects a sample of Adzuna postings,
-                not a census of open jobs or available candidates.
+                Open a finding to inspect the ads behind it. Coverage depends on which employers publish
+                to the boards we search. A small sample can miss jobs in your area.
               </p>
             </Sheet>
             <button
@@ -281,14 +281,7 @@ export function Workspace({ api, profile }: { api: Api; profile?: ReactNode }) {
             submit={create.mutate}
           />
         )}
-        {!id && (
-          <footer>
-            Job data from{' '}
-            <a href="https://www.adzuna.co.uk/" target="_blank" rel="noreferrer">
-              The Adzuna API
-            </a>
-          </footer>
-        )}
+        {!id && <footer>Based on a sample of public job postings</footer>}
       </main>
     </div>
   )

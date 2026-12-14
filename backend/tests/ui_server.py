@@ -51,6 +51,7 @@ settings = Settings(
     guest_daily=100,
     global_daily=100,
     starts_per_minute=100,
+    jobs_provider="adzuna",
     adzuna_app_id="test",
     adzuna_app_key="test",
 )

@@ -1,4 +1,4 @@
-"""Paid opt-in smoke test and export. Never point this at an arbitrary HTTP report endpoint."""
+"""Live smoke test and export. Never point this at an arbitrary HTTP report endpoint."""
 
 from pathlib import Path
 from uuid import uuid4
@@ -11,6 +11,7 @@ from langgraph.types import Command
 from app.agent.graph import build_graph
 from app.agent.model import Analyst
 from app.config import Settings
+from app.persistence import checkpoint_serializer
 from app.runner import config
 from app.schemas import MarketBrief
 from app.tools import make_tool
@@ -24,7 +25,10 @@ def live(settings: Settings, case: str):
         raise SystemExit("Missing backend credentials: " + ", ".join(settings.missing_credentials))
     with httpx.Client() as client:
         graph = build_graph(
-            Analyst(settings), make_tool(settings, client), InMemorySaver(), InMemoryStore()
+            Analyst(settings),
+            make_tool(settings, client),
+            InMemorySaver(serde=checkpoint_serializer()),
+            InMemoryStore(),
         )
         cfg = config(uuid4())
         result = graph.invoke(
@@ -35,7 +39,14 @@ def live(settings: Settings, case: str):
         while result.get("__interrupt__"):
             pause = result["__interrupt__"][0].value
             # Combined answer also covers a single compound question from a new model.
-            answers = ["Software Engineer in Austin, Texas, USA" for q in pause["questions"]]
+            answers = [
+                "Software Engineer"
+                if q.startswith("Which specific role")
+                else "Austin, Texas, USA"
+                if q.startswith("Which city in Texas")
+                else "Software Engineer in Austin, Texas, USA"
+                for q in pause["questions"]
+            ]
             result = graph.invoke(Command(resume=answers), cfg)
         brief = MarketBrief.model_validate(result["brief"])
         if (
@@ -61,7 +72,9 @@ def main():
         (directory / "README.md").write_text(
             f"# {request}\n\nGenerated {brief.generated.isoformat()}. See notes.json for the actual questions and answers.\n"
         )
-        print(f"Generated {case}: {brief.demand.relevant} relevant postings")
+        print(
+            f"Generated {case}: {brief.demand.relevant} relevant posting{'s' if brief.demand.relevant != 1 else ''}"
+        )
 
 
 if __name__ == "__main__":

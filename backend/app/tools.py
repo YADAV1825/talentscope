@@ -7,8 +7,10 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 from langchain.tools import tool
+from langchain_core.runnables import RunnableConfig
 
 from app.config import Settings
+from app.greenhouse import Greenhouse
 from app.schemas import COUNTRIES, Query
 
 
@@ -33,7 +35,7 @@ def retry_delay(value: str | None, attempt: int) -> float:
     return delay
 
 
-def page(client, url, params):
+def page(client, url, params, field="results"):
     """Transport retries never advance the graph's search-attempt counter."""
     for attempt in range(3):
         retry = None
@@ -47,8 +49,11 @@ def page(client, url, params):
                 raise RunError("The jobs provider rejected this search.")
             else:
                 data = response.json()
-                if isinstance(data, dict) and isinstance(data.get("results"), list):
-                    return data["results"]
+                if isinstance(data, dict):
+                    if field is None and data.get("id") is not None:
+                        return data
+                    if isinstance(data.get(field), list):
+                        return data[field]
         except (httpx.TransportError, ValueError):
             pass
         if attempt < 2:
@@ -59,13 +64,36 @@ def page(client, url, params):
 def make_tool(settings: Settings, client: httpx.Client):
     """Bind secrets in a closure, never in tool arguments or checkpoint data."""
 
+    def public_get(url, params, field):
+        try:
+            return page(client, url, params, field)
+        except RunError:
+            # Board failures are isolated; a complete outage must fail the run.
+            return None
+
+    boards = Greenhouse(public_get)
+
     @tool(args_schema=Query)
     def search_jobs(
-        title: str, location: str, country: str, days: int, radius: int, pages: int
+        title: str,
+        location: str,
+        country: str,
+        days: int,
+        radius: int,
+        pages: int,
+        config: RunnableConfig,
     ) -> dict:
-        """Search Adzuna by one approved title, place, country code, days, km and pages of 50."""
+        """Search posted jobs by an approved title, place, country, days and pages of 50. Radius 0 means place labels only."""
         if country not in COUNTRIES:
             raise RunError("Unsupported country.")
+        if settings.jobs_provider == "greenhouse":
+            previous = config.get("configurable", {}).get("prior_titles", [])
+            result = boards.search([title, *previous], location, country, days, pages * 50)
+            if not result["boards"]:
+                raise RunError("No employer boards responded. Please retry later.")
+            if result["partial"] and not result["results"]:
+                raise RunError("Could not read matching job details. Please retry later.")
+            return result
         params = {
             "app_id": settings.adzuna_app_id.get_secret_value(),
             "app_key": settings.adzuna_app_key.get_secret_value(),
@@ -91,6 +119,7 @@ def make_tool(settings: Settings, client: httpx.Client):
                 break
         return {"results": rows, "partial": False}
 
+    search_jobs.metadata = {"provider": settings.jobs_provider}
     return search_jobs
 
 

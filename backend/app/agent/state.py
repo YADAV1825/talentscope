@@ -22,6 +22,9 @@ class State(TypedDict, total=False):
     request: str
     currency: str | None
     review_plan: bool
+    provider: str
+    boards: list[str]
+    interrupted: bool
     started: datetime
     exchanges: list[Exchange]
     rounds: int

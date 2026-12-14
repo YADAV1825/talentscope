@@ -80,7 +80,9 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         warnings.append(f"{failed} postings could not be analysed and are excluded.")
     if s["invalid"]:
         warnings.append("Malformed provider rows were excluded.")
-    limited = bool(warnings)
+    public_boards = s["provider"] == "greenhouse"
+    # A fixed employer panel can never establish whole-market coverage.
+    limited = bool(warnings) or public_boards
     demand_grade = confidence(n, n / max(1, len(s["jobs"])), limited)
     # Very wide interquartile spread suggests a mix of seniorities or pay units.
     inconsistent = c.p25 is not None and c.p75 > 2 * c.p25
@@ -178,14 +180,29 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         )
     verify(choice)
     action = {
-        "skills": f"Lead with {', '.join(choice.lead_skills[:2])} and separate essentials from preferences.",
+        "skills": f"Lead with {' and '.join(choice.lead_skills[:2])}. Separate essentials from preferences.",
         "pay": "Publish the middle pay range and explain what moves an offer toward its upper end.",
         "scope": "Confirm the seniority and work arrangement before advertising.",
     }[choice.emphasis]
     assumptions = [
         "The sample measures advertised demand, not candidate supply or time to hire.",
-        "Adzuna provides snippets; omitted skills and pay may exist in the full advertisement.",
-        "Unlabelled Adzuna ranges are assumed annual in local currency. Hourly × 2,080; monthly × 12. No currency conversion.",
+    ]
+    if public_boards:
+        source = "Greenhouse Job Board API · https://developers.greenhouse.io/job-board.html"
+        assumptions += [
+            "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
+            "Boards searched: " + ", ".join(s["boards"]) + ".",
+            "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+            "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+        ]
+    else:
+        source = "The Adzuna API · https://www.adzuna.co.uk/"
+        assumptions += [
+            "Adzuna provides snippets; omitted skills and pay may exist in the full advertisement.",
+            "Unlabelled Adzuna ranges are assumed annual in local currency.",
+        ]
+    assumptions += [
+        "Hourly × 2,080; monthly × 12. No currency conversion.",
         "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded.",
     ]
     notes = RunNotes(
@@ -206,7 +223,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         role=titles[0],
         location=s["plan"].location,
         generated=s["started"],
-        source="The Adzuna API · https://www.adzuna.co.uk/",
+        source=source,
         summary=Summary(
             sentences=[
                 f"For {titles[0]} in {s['plan'].location}, the sample contained {n} matching {'posting' if n == 1 else 'postings'} and {d.employer_count} named {'employer' if d.employer_count == 1 else 'employers'}.",
@@ -273,13 +290,13 @@ def markdown(b: MarketBrief) -> str:
     c, r, o, n = b.compensation, b.recommendation, b.outlook, b.notes
     lines = [
         f"# {esc(b.role)} · {esc(b.location)}",
-        f"{b.generated.date()} · [The Adzuna API](https://www.adzuna.co.uk/)",
+        f"{b.generated.date()} · {b.source}",
         esc(" ".join(b.summary.sentences)),
         f"**{o.label}**{' (provisional)' if o.provisional else ''}: {o.reason}",
         "## Findings",
     ]
     lines.extend(
-        f"- {esc(i.text)} ({i.confidence.value}, {i.support} ads; `{i.evidence_id}`)"
+        f"- {esc(i.text)} ({i.confidence.value}, {i.support} {'ad' if i.support == 1 else 'ads'}; `{i.evidence_id}`)"
         for i in b.insights
     )
     if c.eligible:
@@ -311,7 +328,7 @@ def markdown(b: MarketBrief) -> str:
     )
     lines.extend(f"- {esc(e.question)} → {esc(e.answer)}" for e in n.exchanges)
     lines.extend(
-        f"- {esc(a.change)}: {esc(a.query.title)}, {a.query.days} days, {a.query.radius} km; {a.retrieved} retrieved; {a.relevant_total} relevant so far."
+        f"- {esc(a.change)}: {esc(a.query.title)}, {a.query.days} days, {str(a.query.radius) + ' km' if a.query.radius else 'place labels'}; {a.retrieved} retrieved; {a.relevant_total} relevant so far."
         for a in n.attempts
     )
     lines.extend("- " + esc(v) for v in n.warnings + n.assumptions)

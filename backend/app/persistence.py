@@ -60,16 +60,20 @@ class Repository:
                 del self.records[key]
 
 
-@contextmanager
-def persistence(settings):
+def checkpoint_serializer():
     # Only application schemas may be reconstructed as custom Python objects.
-    serde = JsonPlusSerializer(
+    return JsonPlusSerializer(
         allowed_msgpack_modules=[
             (schemas.__name__, name)
             for name, obj in vars(schemas).items()
             if isinstance(obj, type) and obj.__module__ == schemas.__name__
         ]
     )
+
+
+@contextmanager
+def persistence(settings):
+    serde = checkpoint_serializer()
     if not settings.database_url:
         yield Repository(), InMemorySaver(serde=serde), InMemoryStore()
         return

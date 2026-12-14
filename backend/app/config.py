@@ -36,6 +36,7 @@ class Settings(BaseSettings):
         )
     )
     llm_api_key: SecretStr | None = None
+    jobs_provider: Literal["greenhouse", "adzuna"] = "greenhouse"
     adzuna_app_id: SecretStr | None = None
     adzuna_app_key: SecretStr | None = None
     guest_daily: int = Field(3, ge=1)
@@ -63,9 +64,9 @@ class Settings(BaseSettings):
             "TOKENHARBOUR_API"
             if self.llm_provider == "tokenharbor"
             else "LLM_API_KEY": self.model_key,
-            "ADZUNA_APP_ID": self.adzuna_app_id,
-            "ADZUNA_APP_KEY": self.adzuna_app_key,
         }
+        if self.jobs_provider == "adzuna":
+            fields.update(ADZUNA_APP_ID=self.adzuna_app_id, ADZUNA_APP_KEY=self.adzuna_app_key)
         return [name for name, value in fields.items() if not value]
 
     @property
@@ -76,7 +77,9 @@ class Settings(BaseSettings):
     def guard(self):
         if self.environment == "production":
             if not (self.database_url and self.auth_mode and self.configured):
-                raise ValueError("Set database, explicit auth mode and both providers")
+                raise ValueError(
+                    "Set database, explicit auth mode and required provider credentials"
+                )
             if not self.cors_origins or any(
                 not x.startswith("https://") for x in self.cors_origins
             ):

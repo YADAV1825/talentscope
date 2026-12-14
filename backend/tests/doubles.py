@@ -97,4 +97,7 @@ def search(settings, rows):
         index = (int(request.url.path.split("/")[-1]) - 1) * 50
         return httpx.Response(200, json={"results": rows[index : index + 50]})
 
-    return make_tool(settings, httpx.Client(transport=httpx.MockTransport(handler)))
+    return make_tool(
+        settings.model_copy(update={"jobs_provider": "adzuna"}),
+        httpx.Client(transport=httpx.MockTransport(handler)),
+    )

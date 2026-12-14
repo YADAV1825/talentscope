@@ -47,6 +47,10 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
       </p>
     )
   const { demand: d, compensation: c, notes: n, outlook: o, recommendation: r } = b
+  const greenhouse = b.source.startsWith('Greenhouse')
+  const sourceUrl = greenhouse
+    ? 'https://developers.greenhouse.io/job-board.html'
+    : 'https://www.adzuna.co.uk/'
   const amount = (x: number | null) => money(x, c.currency)
   const show = (id: string) => inspect(b.evidence.registry[id])
   const stats = [
@@ -98,8 +102,8 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
       </h1>
       <p className="meta">
         {date(b.generated)} ·{' '}
-        <a href="https://www.adzuna.co.uk/" target="_blank" rel="noreferrer">
-          The Adzuna API
+        <a href={sourceUrl} target="_blank" rel="noreferrer">
+          {greenhouse ? 'Selected employer boards via Greenhouse' : 'The Adzuna API'}
         </a>
       </p>
       <p className="lede">{b.summary.sentences.join(' ')}</p>
@@ -110,7 +114,9 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
         </strong>{' '}
         {o.reason}
       </div>
-      <p className="meta">{n.assumptions[0]}</p>
+      <p className="meta">
+        {n.assumptions[0]} {greenhouse && n.assumptions[1]}
+      </p>
       <div className="stats">
         {stats.map(([label, value, id]) => (
           <button type="button" onClick={() => show(id)} key={id}>
@@ -237,8 +243,9 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
         </p>
         {n.attempts.map((a) => (
           <p key={`${a.query.title}-${a.query.days}-${a.query.radius}`}>
-            <strong>{a.change}</strong> · {a.query.title}, {a.query.days} days, {a.query.radius} km ·{' '}
-            {a.retrieved} retrieved · {a.relevant_total} relevant so far.
+            <strong>{a.change}</strong> · {a.query.title}, {a.query.days} days,{' '}
+            {a.query.radius ? `${a.query.radius} km` : 'place labels'} · {a.retrieved} retrieved ·{' '}
+            {a.relevant_total} relevant so far.
           </p>
         ))}
         {n.assumptions.map((x) => (
@@ -294,14 +301,9 @@ function Sources({ fact, b }: { fact: Evidence; b: Brief }) {
                   View posting <ArrowUpRight />
                 </a>
               )}
-              <a
-                className="attribution"
-                href="https://www.adzuna.co.uk/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Adzuna
-              </a>
+              <span className="attribution">
+                {p.source} · {p.id}
+              </span>
             </section>
           ))}
       </Dialog.Content>

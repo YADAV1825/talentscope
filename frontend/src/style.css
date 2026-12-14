@@ -737,10 +737,10 @@ summary {
   font-size: 14px;
 }
 .drawer .attribution {
-  display: flex;
-  width: 116px;
-  min-height: 23px;
-  font-size: 16px;
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+  font-size: 13px;
   margin-top: 6px;
 }
 @keyframes arrive {
