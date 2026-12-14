@@ -31,11 +31,13 @@ def client(db=None, **opts):
 
 
 def wait(c, path):
-    for _ in range(250):
+    # Remote PostgreSQL checkpointer setup and resume queries take longer than local memory runs.
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         data = c.get(path).json()
         if data.get("status") != "running":
             return data
-        time.sleep(0.02)
+        time.sleep(0.1)
     pytest.fail("Run did not settle")
 
 
