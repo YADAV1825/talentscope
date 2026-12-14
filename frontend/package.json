@@ -1,0 +1,35 @@
+{
+  "name":"talentscope",
+  "private": true,
+  "type":"module",
+  "scripts":{
+    "dev":"vite",
+    "build":"tsc --noEmit && vite build",
+    "lint":"biome check src",
+    "test":"playwright test"
+  },
+  "dependencies":{
+    "@clerk/react":"^6.22.1",
+    "@fontsource-variable/geist":"^5",
+    "@fontsource-variable/newsreader":"^5",
+    "@radix-ui/react-dialog":"^1",
+    "@radix-ui/react-popover":"^1",
+    "@radix-ui/react-switch":"^1",
+    "@tanstack/react-query":"^5",
+    "lucide-react":"^1",
+    "react":"^19.3.1",
+    "react-dom":"^19.3.1"
+  },
+  "devDependencies":{
+    "@biomejs/biome":"^2.6.11",
+    "@playwright/test":"^1",
+    "@tailwindcss/vite":"^4.3.5",
+    "@types/node":"^24",
+    "@types/react":"^19",
+    "@types/react-dom":"^19",
+    "@vitejs/plugin-react":"^6.3.1",
+    "tailwindcss":"^4.3.5",
+    "typescript":"^7.0.2",
+    "vite":"^8.4.3"
+  }
+}
