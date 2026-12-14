@@ -1,116 +1,141 @@
-# TalentScope
+# TalentScope · AI Talent Market Intelligence
 
-AI talent market intelligence for a hiring conversation. Enter a role and location, resolve
-any ambiguity, then inspect a sample of matching job ads. The brief reports advertised demand,
-pay and skills. A hiring manager can open any finding to see the supporting postings.
+TalentScope turns a hiring request into a cited, evidence-backed talent market brief. Enter a role and location, clarify genuine ambiguity through a stateful human-in-the-loop pause, review or adjust the search plan if desired, and inspect demand, annual compensation quartiles, skills, hiring employers, and individual source job ads.
 
-**No jobs API key or credit card is needed for Greenhouse.** The default search uses
-the [public Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html).
-See the real [Bangalore](samples/clear-request/brief.md) and
-[Texas → Austin](samples/ambiguous-request/brief.md) runs. Offline fixtures live only in
-`backend/tests/`.
+**Live application:** <https://talentscope-three.vercel.app>  
+**Backend health probe:** <https://talentscope-api-production.up.railway.app/api/health>  
+**Source repository:** <https://github.com/YADAV1825/talentscope>
 
-## Run locally
+> Evaluators can run analyses immediately in **Guest workspace** with zero account setup, or click **Sign in** to test authenticated multi-user isolation via Clerk.
 
-Use Python 3.12, [uv](https://docs.astral.sh/uv/) and Node 24 with npm. From the repository root:
+---
+
+## Verified Production Screenshots
+
+| Desktop Intake & Composer | Ambiguous Scope Clarification |
+|---|---|
+| ![TalentScope intake workspace](docs/screenshots/home-1440.png) | ![Clarification pause on Engineer, Texas](docs/screenshots/clarify-1440.png) |
+
+| Completed Market Brief (`Austin, TX`) | Source Evidence Drawer |
+|---|---|
+| ![Market brief with pay band and skills](docs/screenshots/ambiguous-report-1440.png) | ![Evidence drawer showing individual ads](docs/screenshots/drawer-1440.png) |
+
+| Warm Light Mode (`Data Analyst, Bangalore`) | Mobile Viewport (`390×844`) |
+|---|---|
+| ![Editorial light mode brief](docs/screenshots/report-light-1440.png) | ![Responsive mobile intake view](docs/screenshots/home-390.png) |
+
+---
+
+## Technology Stack
+
+| Layer | Implementation | Notes |
+|---|---|---|
+| Frontend | React 19, TypeScript, Vite 8, Radix UI, TanStack Query | Deployed on Vercel with SPA fallback and `Clerk` modal auth |
+| API & Runtime | FastAPI, Python 3.12, Uvicorn (`--workers 1`) | Deployed on Railway (`iad`, GHCR image from GitHub Actions CI) |
+| Agent Orchestration | LangGraph `StateGraph` (`PostgresSaver`, `PostgresStore`) | Typed state, `interrupt()` + `Command(resume=...)`, `Send` fan-out |
+| LLM Provider | DeepSeek V4.1 Flash (`deepseek-v4.1-flash:free`) via Token Harbor | Model-bound `search_jobs` tool + strict JSON Schema outputs (`TOKENHARBOUR_API`) |
+| Job Market Panel | Composite `PublicMarketPanel` (`JOBS_PROVIDER=public`) | **109 live public employer boards**: 78 Greenhouse (primary), 24 Ashby, 2 Lever, 5 SmartRecruiters; optional Adzuna fallback |
+| Persistence | Supabase PostgreSQL 17 (`talent` + `talent_graph`) | RLS-protected schemas, dedicated `talent_app` role, zero-downtime advisory lease |
+| Authentication | Clerk RS256 JWKS (`AUTH_MODE=both`) + Guest capability token | Strict backend `azp` / `iss` check; cross-owner queries return `404` |
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    U["Browser (Vercel SPA)"] -->|"POST /api/runs + Bearer / X-Guest-Token"| API["FastAPI + Runner (Railway)"]
+    API --> LG["LangGraph StateGraph (PostgreSQL Checkpointer + Store)"]
+    LG --> INT["1. intake_request (Structured Intent)"]
+    INT --> CLAR["2. assess_clarity -> interrupt (Clarification)"]
+    CLAR -->|resume| PLAN["3. generate_search_plan -> optional interrupt (Approval)"]
+    PLAN --> TOOL["4. decide_tool_calls -> search_jobs (109 Public ATS Boards)"]
+    TOOL --> MAP["5. analyse_batches (Send parallel workers, 15 ads/batch)"]
+    MAP --> COV{"6. assess_search_coverage"}
+    COV -->|"< target & < 2 expansions"| BROAD["broaden_search (max 2)"] --> TOOL
+    COV -->|"target met or capped"| AGG["7. Python metrics + brief synthesis + validate_evidence"]
+```
+
+### Human-in-the-Loop & Search Guarantees
+
+1. **Clarification gate (`assess_clarity`):** Ambiguous requests (such as `Engineer, Texas`) pause via LangGraph `interrupt()` with 1–3 targeted questions. The run ID is the checkpoint thread ID; browser refreshes and backend container restarts preserve the exact paused thread in `talent_graph.checkpoints`. Resumes require matching `pause_id` (409 on replay) and reject vague loops after round 2.
+2. **Optional plan approval (`approve_search_plan`):** Toggling **Review plan** lets recruiters edit job titles, sub-national location, days window (`<= max_days`), and target postings before execution.
+3. **Tool calling & search bounds (`make_tool`, `routing.policy`):** The model chooses a search query strictly through `search_jobs` within validated plan boundaries, server-enforced ceiling of **at most 2 search-broadening retries** and **<=500 postings retrieved per run**. Transport retries (`429`, `5xx`, timeouts) happen inside HTTP fetchers without inflating agent attempt counts.
+4. **Statistical integrity (`metrics.py`, `brief.py`):** Python owns all counts, disclosure rates, annual conversions (`hourly × 2,080`, `monthly × 12`, no FX conversion), and linear-interpolated median/IQR quartiles. Multi-tier ranges and predicted pay are excluded. High confidence requires `>= 25` ads and `>= 50%` coverage without caveats; curated employer panels cap confidence honestly at **Medium**.
+
+---
+
+## Local Installation & Running
+
+Prerequisites: **Python 3.12**, [uv](https://docs.astral.sh/uv/), and **Node.js 24+** (`npm`).
 
 ```sh
-cd backend
+git clone https://github.com/YADAV1825/talentscope.git
+cd talentscope/backend
 uv sync --frozen
 cp -n .env.example .env
 ```
 
-Edit `backend/.env` (or its private symlink target). Set only `TOKENHARBOUR_API`
-from [Token Harbor](https://tokenharbor.ai/docs/getting-started/quickstart) for the model.
-The supplied template uses `deepseek-v4.1-flash:free` via `https://tokenharbor.ai/v1`.
-The gateway key alone selects those defaults if provider and model are unset.
-Other compatible endpoints must support tool calls and strict JSON Schema responses.
-Keep `AUTH_MODE=guest` and leave `DATABASE_URL` empty for local in-memory execution.
-See the [configuration table](docs/DEPLOYMENT_HANDOFF.md) for other modes.
+Edit `backend/.env`:
+- Set `TOKENHARBOUR_API=<your_tokenharbor_key>` (uses `https://tokenharbor.ai/v1` and `deepseek-v4.1-flash:free` by default; `JOBS_PROVIDER=public` enables the 109-board multi-ATS panel, or leave `greenhouse` for Greenhouse-only, with no Adzuna key required).
+- Keep `AUTH_MODE=guest` and `DATABASE_URL=` empty for zero-dependency in-memory checkpoints locally, or point `DATABASE_URL` to PostgreSQL with `database/migrations/001_runs.sql` applied.
+
+Start backend & frontend in separate terminals:
 
 ```sh
+# Terminal 1 (backend/)
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
 
-In another terminal from the repository root:
-
-```sh
-cd frontend
+# Terminal 2 (frontend/)
 npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173**. Vite proxies `/api` locally. Check `/api/ready` on the
-backend; a missing provider configuration produces 503. Readiness doesn't spend API credits.
-The interactive contract is at http://127.0.0.1:8000/docs.
+Open <http://localhost:5173>. FastAPI OpenAPI docs are available at <http://127.0.0.1:8000/docs>, and `/api/ready` checks provider and database readiness without spending LLM quota.
 
-1. Try `Data Analyst, Bangalore`. Enter submits; Shift+Enter inserts a line break.
-2. Try `Engineer, Texas`. Answer `Software Engineer` and `Austin`. Reload during the pause
-   to demonstrate that the answers continue the same run.
-3. Try `Product Designer in London, UK`. Enable **Review plan** to edit titles,
-   location within the selected country, days or sample target. Currency preferences persist
-   per identity; a currency in the request overrides the preference for one run.
-4. Click a skill or pay metric to inspect its evidence. Export JSON for audit, Markdown for
-   sharing or print from the report.
+---
 
-## How it works
-
-React → FastAPI → [LangGraph StateGraph](docs/GRAPH.md). An intake model extracts scope.
-`interrupt()` pauses for missing details or optional approval. `Command(resume=...)`
-continues on the same checkpoint thread. The model selects a search through a LangChain
-tool; Python enforces the plan and caps. New unique ads fan out through `Send` for isolated
-structured extraction. Coverage routes back at most twice. Python computes the evidence,
-the model chooses grounded editorial priorities, and Pydantic validates the brief.
-Markdown and the UI use that same result.
-
-**Coverage.** Enter any job title. The tool checks the published listings of 24 employers,
-filters by first publication date, place labels and selected title terms, then requests
-matching job details including structured pay ranges. The [board list](backend/app/greenhouse.py)
-is technology-heavy. Open the run notes to see which boards responded, or click a finding
-for source links. No hits means no matching data in that sample. For a larger licensed
-search, `JOBS_PROVIDER=adzuna` remains an optional alternative requiring its own credentials.
-
-**Reading the numbers.** Each matching posting counts once. Recent means within seven days.
-Disclosure excludes predicted and unverified pay. Each eligible ad contributes one annual
-midpoint in the requested currency. No FX conversion. The middle half of these observations
-is a proposed band only when evidence supports it. High confidence normally needs ≥25
-supporting ads and ≥50% coverage; below 5 or 20% is Low. Other evidence is Medium, with
-quality overrides. Coverage depends on the claim. See [methodology](docs/ARCHITECTURE.md).
-
-**Limitations.** Search results are a ranked sample, not a vacancy census. Snippets can
-omit skills or pay; text classification and deduplication can be wrong. Outlook is a
-demand heuristic, not a measurement of candidate supply. Greenhouse confidence is capped
-at Medium; multi-tier ranges and ambiguous pay periods cannot support a pay band.
-Location matching is textual. A complete outage or wholly failed
-extraction stops the run; partial results have explicit caveats. Local memory disappears
-on restart. PostgreSQL preserves pauses and reports; interrupted work may need a new run.
-The deployment supports one API process.
-
-## Verification and samples
+## Verification & Samples
 
 ```sh
-# backend/
-uv run pytest -q
+# Backend offline lint, formatting, and unit/graph/protocol tests
+cd backend
 uv run ruff check app tests
 uv run ruff format --check app tests
-# after configuring real providers; incurs API usage
-uv run python -m app.samples
-```
+uv run pytest -q
 
-```sh
-# frontend/
+# Optional PostgreSQL restart test + live provider test
+TEST_DATABASE_URL=<postgres_dsn> uv run pytest -q tests/test_api.py::test_restart
+RUN_LIVE=1 JOBS_PROVIDER=public uv run pytest -q tests/test_live.py
+
+# Regenerate committed real sample runs (incurs live API calls)
+uv run python -m app.samples
+
+# Frontend checks and 4-viewport Playwright journey
+cd ../frontend
 npm run lint
 npm run build
-npx playwright install chromium
-npm test
+CHROMIUM_PATH=/usr/bin/chromium npm test -- --fully-parallel
 ```
 
-The browser tests start their own fixture API and Vite server. For PostgreSQL, live tests and
-screen captures see [TESTING](docs/TESTING.md). The sample generator writes JSON, Markdown
-and run notes under `samples/`; check them before publication.
+Committed live sample outputs (generated with DeepSeek V4.1 Flash + `PublicMarketPanel`):
+- **Clear request (`Data Analyst, Bangalore`):** [samples/clear-request/brief.md](samples/clear-request/brief.md) · [brief.json](samples/clear-request/brief.json) · [conversation.json](samples/clear-request/conversation.json) · [run-notes.json](samples/clear-request/run-notes.json)
+- **Ambiguous request (`Engineer, Texas` → `Software Engineer`, `Austin, Texas, USA`):** [samples/ambiguous-request/brief.md](samples/ambiguous-request/brief.md) · [brief.json](samples/ambiguous-request/brief.json) · [conversation.json](samples/ambiguous-request/conversation.json) · [run-notes.json](samples/ambiguous-request/run-notes.json)
 
-## Reading guide
+---
 
-[Write-up](WRITEUP.md) · [Requirements](docs/REQUIREMENTS.md) · [Decisions](docs/DECISIONS.md) ·
-[API](docs/API_CONTRACT.md) · [Deployment](docs/DEPLOYMENT_HANDOFF.md) ·
-[Demo script](docs/DEMO_SCRIPT.md) · [Interview questions](docs/INTERVIEW_GUIDE.md)
+## Known Limitations
+
+- **Sampling frame skew:** Curated public ATS boards underrepresent small businesses, staffing agencies, and non-technical regional employers; zero hits indicates no matching postings inside the 109-board panel rather than zero total market demand.
+- **Snippet-bound skill extraction & pay transparency:** Descriptions are condensed to prioritize requirements sections within prompt budgets; unstated or geographically multi-tiered salaries without a single-location match are withheld rather than interpolated.
+- **Single-writer architecture:** Production runs as a single Uvicorn worker (`--workers 1`) guarded by PostgreSQL advisory lock `884314108` with zero-downtime rolling handoff. Horizontal auto-scaling beyond one writer would require externalizing run admission and background job queues.
+
+---
+
+## Documentation Index
+
+- [One-Page Architectural Write-Up](WRITEUP.md)
+- [Production Provisioning & Ops](docs/PRODUCTION_SETUP.md)
+- [QA & Live Verification Report](docs/QA_REPORT.md)
+- [Submission Checklist](docs/SUBMISSION_CHECKLIST.md)
+- [Architecture](docs/ARCHITECTURE.md) · [LangGraph Flow](docs/GRAPH.md) · [Decisions](docs/DECISIONS.md) · [API Contract](docs/API_CONTRACT.md) · [Testing Guide](docs/TESTING.md) · [Demo Script](docs/DEMO_SCRIPT.md)

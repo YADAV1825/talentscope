@@ -2,7 +2,7 @@
 
 |Problem|Options considered|Decision and reason|Trade-off|Revisit when|
 |---|---|---|---|---|
-|Get real ads without a payment card|Search snippets, mock data, employer APIs, keyed aggregator|Greenhouse public GET endpoints return first publication date, stable IDs, pay fields and direct URLs. No scraping or job credentials.|Selected employers skew toward tech, locations are text, coverage varies|Broader licensed feeds are available or recruiter benchmarks show gaps|
+|Get real ads without a payment card|Search snippets, mock data, single provider, keyed aggregator|Greenhouse primary panel (78 boards) plus fail-open Ashby (24), Lever (2) and SmartRecruiters (5) public JSON APIs (`JOBS_PROVIDER=public`); secondary errors degrade with warnings instead of breaking Greenhouse|Panel still skews toward tech and global hubs, locations remain textual|Broad licensed job feeds are integrated alongside ATS boards|
 |Explain routing to an interviewer|Agent loop, chain, graph|StateGraph exposes both decisions and replay points|More explicit state|New tools require autonomous multi-step reasoning|
 |Use pay data safely|Ask the model for totals, aggregate in Python|Python owns facts; model selects schema-bound actions, preserving traceability|Less flexible prose|A claim-level verifier can handle richer narrative|
 |Determine search sufficiency|Raw count or classify first|Classify each new batch before routing because unrelated ads inflate coverage|Earlier model cost|A labelled relevance benchmark supports a cheaper prefilter|
@@ -14,7 +14,7 @@
 |Resume after a human pause|Restart from text, save thread|Official checkpointer and immutable pause ID; no side effects before interrupt|Checkpoint schema must stay compatible|Changing graph during active runs|
 |Remember preferences|Local storage, append to state, Store|Namespaced Store for explicitly chosen currency across threads|Preference survives run expiry|Users need preference deletion or multiple teams|
 |Persist reports|Duplicate final tables, checkpoint only|Validated report in final checkpoint, compact indexed metadata table for history|Reading a brief also loads final state|Many large reports or independent retention rules|
-|Keep HTTP responsive|Long request, queue, bounded executor|Three workers and a single process; database lease prevents two schedulers|No rolling overlap or automatic in-flight replay|Production volume or uptime requires durable transactional claims|
+|Keep HTTP responsive|Long request, queue, bounded executor|Three background workers in one container protected by PostgreSQL advisory lease `884314108` with zero-downtime rolling handoff after `/api/ready` cutover|Single writer process at steady state; permanent replicas fail closed after 25s lease wait|Volume requires durable multi-worker transactional claims|
 |Deliver progress|SSE, sockets, polling|Poll only active runs with auth headers; stage updates survive refresh and proxies|Up to a poll interval of latency; extra reads|High concurrency or need token streaming|
 |Separate owners|Mandatory sign-in, anonymous ID, bearer capability|Optional Clerk with verified JWT or high-entropy guest capability and global budget|Guest token can be lost or copied; browser storage depends on XSS prevention|Handling sensitive customer data or untrusted high traffic|
 |Visualize ranks and ranges|Chart package, native geometry|Accessible buttons and CSS widths from measured values, Radix focus management|Limited chart complexity|Interactive time series or comparisons|

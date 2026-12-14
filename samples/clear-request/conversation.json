@@ -1,0 +1,15 @@
+[
+  {
+    "role": "user",
+    "content": "Data Analyst, Bangalore"
+  },
+  {
+    "role": "assistant",
+    "kind": "brief",
+    "sentences": [
+      "For Data Analyst in Bangalore, the sample contained 4 matching postings and 3 named employers.",
+      "No comparable annual pay was available.",
+      "Treat the findings as directional."
+    ]
+  }
+]

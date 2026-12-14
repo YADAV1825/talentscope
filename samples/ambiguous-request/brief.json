@@ -1,30 +1,30 @@
 {
   "role": "Software Engineer",
   "location": "Austin, Texas",
-  "generated": "2026-12-14T18:59:33.750244Z",
-  "source": "Greenhouse Job Board API · https://developers.greenhouse.io/job-board.html",
+  "generated": "2026-12-14T20:45:46.678644Z",
+  "source": "Public Employer Boards (Greenhouse, Ashby, Lever, SmartRecruiters)",
   "summary": {
     "sentences": [
-      "For Software Engineer in Austin, Texas, the sample contained 5 matching postings and 2 named employers.",
+      "For Software Engineer in Austin, Texas, the sample contained 22 matching postings and 4 named employers.",
       "Median annual pay was USD 187,000.00.",
       "Treat the findings as directional."
     ]
   },
   "insights": [
     {
-      "text": "5 distinct postings matched the hiring scope.",
+      "text": "22 distinct postings matched the hiring scope.",
       "confidence": "Medium",
-      "support": 5,
+      "support": 22,
       "evidence_id": "demand"
     },
     {
-      "text": "0 of 5 dated postings appeared in the last seven days.",
+      "text": "0 of 22 dated postings appeared in the last seven days.",
       "confidence": "Low",
       "support": 0,
       "evidence_id": "recent"
     },
     {
-      "text": "5 of 5 matching ads included non-estimated pay.",
+      "text": "5 of 22 matching ads included non-estimated pay.",
       "confidence": "Medium",
       "support": 5,
       "evidence_id": "disclosure"
@@ -36,35 +36,47 @@
       "evidence_id": "median"
     },
     {
-      "text": "Apex appeared in 40.0% of matching ads.",
-      "confidence": "Low",
-      "support": 2,
+      "text": "Go appeared in 22.7% of matching ads.",
+      "confidence": "Medium",
+      "support": 5,
       "evidence_id": "skill-0"
     },
     {
-      "text": "MongoDB advertised 3 matching roles.",
-      "confidence": "Low",
-      "support": 3,
+      "text": "Cloudflare advertised 16 matching roles.",
+      "confidence": "Medium",
+      "support": 16,
       "evidence_id": "employer-0"
     }
   ],
   "demand": {
-    "relevant": 5,
+    "relevant": 22,
     "recent_7d": 0,
-    "dated": 5,
-    "employer_count": 2,
+    "dated": 22,
+    "employer_count": 4,
     "employers": [
+      {
+        "name": "Cloudflare",
+        "count": 16,
+        "percent": 72.7,
+        "evidence_id": "employer-0"
+      },
       {
         "name": "MongoDB",
         "count": 3,
-        "percent": 60.0,
-        "evidence_id": "employer-0"
+        "percent": 13.6,
+        "evidence_id": "employer-1"
       },
       {
         "name": "Natera",
         "count": 2,
-        "percent": 40.0,
-        "evidence_id": "employer-1"
+        "percent": 9.1,
+        "evidence_id": "employer-2"
+      },
+      {
+        "name": "CLEAR - Corporate",
+        "count": 1,
+        "percent": 4.5,
+        "evidence_id": "employer-3"
       }
     ]
   },
@@ -72,7 +84,7 @@
     "currency": "USD",
     "period": "annual",
     "disclosed": 5,
-    "disclosure_pct": 100.0,
+    "disclosure_pct": 22.7,
     "eligible": 3,
     "median": 187000.0,
     "p25": 187000.0,
@@ -80,63 +92,63 @@
   },
   "skills": [
     {
+      "name": "Go",
+      "count": 5,
+      "percent": 22.7,
+      "evidence_id": "skill-0"
+    },
+    {
+      "name": "AI",
+      "count": 3,
+      "percent": 13.6,
+      "evidence_id": "skill-1"
+    },
+    {
+      "name": "Kubernetes",
+      "count": 3,
+      "percent": 13.6,
+      "evidence_id": "skill-2"
+    },
+    {
+      "name": "observability",
+      "count": 3,
+      "percent": 13.6,
+      "evidence_id": "skill-3"
+    },
+    {
+      "name": "Rust",
+      "count": 3,
+      "percent": 13.6,
+      "evidence_id": "skill-4"
+    },
+    {
+      "name": "TypeScript",
+      "count": 3,
+      "percent": 13.6,
+      "evidence_id": "skill-5"
+    },
+    {
       "name": "Apex",
       "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-0"
+      "percent": 9.1,
+      "evidence_id": "skill-6"
+    },
+    {
+      "name": "C++",
+      "count": 2,
+      "percent": 9.1,
+      "evidence_id": "skill-7"
+    },
+    {
+      "name": "distributed systems",
+      "count": 2,
+      "percent": 9.1,
+      "evidence_id": "skill-8"
     },
     {
       "name": "Flows",
       "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-1"
-    },
-    {
-      "name": "Lightning Web Components (LWC)",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-2"
-    },
-    {
-      "name": "MuleSoft",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-3"
-    },
-    {
-      "name": "OAuth",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-4"
-    },
-    {
-      "name": "Observability",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-5"
-    },
-    {
-      "name": "REST APIs",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-6"
-    },
-    {
-      "name": "SOQL",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-7"
-    },
-    {
-      "name": "SSO",
-      "count": 2,
-      "percent": 40.0,
-      "evidence_id": "skill-8"
-    },
-    {
-      "name": "Ansible",
-      "count": 1,
-      "percent": 20.0,
+      "percent": 9.1,
       "evidence_id": "skill-9"
     }
   ],
@@ -144,19 +156,19 @@
     "title": "Software Engineer",
     "band": null,
     "skills": [
-      "Apex",
-      "Flows",
-      "Lightning Web Components (LWC)",
-      "MuleSoft",
-      "OAuth"
+      "Go",
+      "AI",
+      "Kubernetes",
+      "observability",
+      "Rust"
     ],
-    "action": "Lead with Apex and Flows. Separate essentials from preferences.",
+    "action": "Lead with Go and AI. Separate essentials from preferences.",
     "emphasis": "skills",
     "fallback": false
   },
   "outlook": {
-    "label": "Competitive",
-    "reason": "Evidence is too thin to infer hiring pressure; use a neutral planning assumption.",
+    "label": "Favourable",
+    "reason": "Few named employers and little recent activity suggest lower advertising pressure.",
     "provisional": true
   },
   "notes": {
@@ -192,8 +204,8 @@
           "pages": 1
         },
         "change": "Initial search",
-        "retrieved": 1,
-        "relevant_total": 1
+        "retrieved": 7,
+        "relevant_total": 7
       },
       {
         "query": {
@@ -205,8 +217,8 @@
           "pages": 1
         },
         "change": "title: Software Engineer → Software Development Engineer, days: 30 → 60",
-        "retrieved": 2,
-        "relevant_total": 2
+        "retrieved": 11,
+        "relevant_total": 11
       },
       {
         "query": {
@@ -218,22 +230,22 @@
           "pages": 1
         },
         "change": "title: Software Development Engineer → Software Developer, days: 60 → 90",
-        "retrieved": 5,
-        "relevant_total": 5
+        "retrieved": 22,
+        "relevant_total": 22
       }
     ],
-    "raw": 8,
+    "raw": 40,
     "invalid": 0,
-    "duplicates": 3,
+    "duplicates": 18,
     "irrelevant": 0,
-    "analysed": 5,
+    "analysed": 22,
     "unanalysed": 0,
     "assumptions": [
       "The sample measures advertised demand, not candidate supply or time to hire.",
-      "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
-      "Boards searched: airbnb, anthropic, cloudflare, databricks, deliveroo, elastic, figma, gitlab, glance, groww, hellofresh, inmobi, intercom, mongodb, monzo, natera, okta, purestorage, rubrik, samsara, smartsheet, stripe, toast, zscaler.",
-      "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
-      "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+      "Selected public employer boards only across Greenhouse, Ashby, Lever, and SmartRecruiters. No matches does not mean no local jobs.",
+      "Boards searched: adyen, affirm, airbnb, airtable, andurilindustries, anthropic, asana, ashby:alan, ashby:cognition, ashby:cohere, ashby:deliveroo, ashby:elevenlabs, ashby:harvey, ashby:helsing, ashby:linear, ashby:lovable, ashby:modal, ashby:notion, ashby:openai, ashby:perplexity, ashby:plaid, ashby:posthog, ashby:ramp, ashby:replit, ashby:runway, ashby:suno, ashby:supabase, ashby:synthesia, ashby:vanta, ashby:wayve, ashby:writer, brex, canonical, carta, celonis, chime, clear, cleo, cloudflare, cockroachlabs, coinbase, coreweave, coursera, databricks, datadog, deliveroo, discord, doordashusa, dropbox, druva, duolingo, elastic, faire, figma, flatironhealth, flexport, gitlab, glance, gocardless, grafanalabs, graphcore, groww, gusto, hellofresh, hubspotjobs, inmobi, instacart, intercom, klaviyo, launchdarkly, lever:palantir, lever:zoox, lucidmotors, lyft, mavenclinic, mixpanel, mongodb, monzo, n26, natera, netlify, okta, oscar, pinterest, planetscale, purestorage, reddit, roblox, rubrik, samsara, scaleai, smartrecruiters:BoschGroup, smartrecruiters:Devoteam, smartrecruiters:Eurofins, smartrecruiters:Experian, smartrecruiters:Wise, smartsheet, spacex, squarespace, stripe, tide, toast, twilio, vercel, verkada, waymo, wise, ziprecruiter, zscaler.",
+      "Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+      "Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.",
       "Hourly × 2,080; monthly × 12. No currency conversion.",
       "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded."
     ],
@@ -247,31 +259,65 @@
       "demand": {
         "id": "demand",
         "metric": "Relevant postings",
-        "value": 5,
+        "value": 22,
         "posting_ids": [
+          "greenhouse:clear:8237847",
+          "greenhouse:cloudflare:8157281",
+          "greenhouse:cloudflare:8199958",
+          "greenhouse:cloudflare:8243201",
+          "greenhouse:cloudflare:8245503",
+          "greenhouse:cloudflare:8248635",
+          "greenhouse:cloudflare:8250155",
+          "greenhouse:cloudflare:8263016",
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:cloudflare:8328562",
+          "greenhouse:cloudflare:8346149",
+          "greenhouse:cloudflare:8383577",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:cloudflare:8397865",
+          "greenhouse:cloudflare:8401119",
+          "greenhouse:cloudflare:8401122",
+          "greenhouse:cloudflare:8431866",
           "greenhouse:mongodb:8274765",
           "greenhouse:mongodb:8352433",
           "greenhouse:mongodb:8397699",
           "greenhouse:natera:6209752004",
           "greenhouse:natera:6209754004"
         ],
-        "sample_size": 5,
-        "denominator": 5,
+        "sample_size": 22,
+        "denominator": 22,
         "method": "Unique ads accepted by the relevance review."
       },
       "dated": {
         "id": "dated",
         "metric": "Dated ads",
-        "value": 5,
+        "value": 22,
         "posting_ids": [
+          "greenhouse:clear:8237847",
+          "greenhouse:cloudflare:8157281",
+          "greenhouse:cloudflare:8199958",
+          "greenhouse:cloudflare:8243201",
+          "greenhouse:cloudflare:8245503",
+          "greenhouse:cloudflare:8248635",
+          "greenhouse:cloudflare:8250155",
+          "greenhouse:cloudflare:8263016",
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:cloudflare:8328562",
+          "greenhouse:cloudflare:8346149",
+          "greenhouse:cloudflare:8383577",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:cloudflare:8397865",
+          "greenhouse:cloudflare:8401119",
+          "greenhouse:cloudflare:8401122",
+          "greenhouse:cloudflare:8431866",
           "greenhouse:mongodb:8274765",
           "greenhouse:mongodb:8352433",
           "greenhouse:mongodb:8397699",
           "greenhouse:natera:6209752004",
           "greenhouse:natera:6209754004"
         ],
-        "sample_size": 5,
-        "denominator": 5,
+        "sample_size": 22,
+        "denominator": 22,
         "method": "Postings with usable publication dates."
       },
       "recent": {
@@ -280,26 +326,69 @@
         "value": 0,
         "posting_ids": [],
         "sample_size": 0,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Published within seven days of analysis."
       },
       "employers": {
         "id": "employers",
         "metric": "Hiring employers",
-        "value": 2,
+        "value": 4,
         "posting_ids": [
+          "greenhouse:clear:8237847",
+          "greenhouse:cloudflare:8157281",
+          "greenhouse:cloudflare:8199958",
+          "greenhouse:cloudflare:8243201",
+          "greenhouse:cloudflare:8245503",
+          "greenhouse:cloudflare:8248635",
+          "greenhouse:cloudflare:8250155",
+          "greenhouse:cloudflare:8263016",
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:cloudflare:8328562",
+          "greenhouse:cloudflare:8346149",
+          "greenhouse:cloudflare:8383577",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:cloudflare:8397865",
+          "greenhouse:cloudflare:8401119",
+          "greenhouse:cloudflare:8401122",
+          "greenhouse:cloudflare:8431866",
           "greenhouse:mongodb:8274765",
           "greenhouse:mongodb:8352433",
           "greenhouse:mongodb:8397699",
           "greenhouse:natera:6209752004",
           "greenhouse:natera:6209754004"
         ],
-        "sample_size": 5,
-        "denominator": 5,
+        "sample_size": 22,
+        "denominator": 22,
         "method": "Distinct employer names, ignoring case and repeated spaces. Unnamed employers excluded."
       },
       "employer-0": {
         "id": "employer-0",
+        "metric": "Cloudflare",
+        "value": 16,
+        "posting_ids": [
+          "greenhouse:cloudflare:8157281",
+          "greenhouse:cloudflare:8199958",
+          "greenhouse:cloudflare:8243201",
+          "greenhouse:cloudflare:8245503",
+          "greenhouse:cloudflare:8248635",
+          "greenhouse:cloudflare:8250155",
+          "greenhouse:cloudflare:8263016",
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:cloudflare:8328562",
+          "greenhouse:cloudflare:8346149",
+          "greenhouse:cloudflare:8383577",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:cloudflare:8397865",
+          "greenhouse:cloudflare:8401119",
+          "greenhouse:cloudflare:8401122",
+          "greenhouse:cloudflare:8431866"
+        ],
+        "sample_size": 16,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "employer-1": {
+        "id": "employer-1",
         "metric": "MongoDB",
         "value": 3,
         "posting_ids": [
@@ -308,11 +397,11 @@
           "greenhouse:mongodb:8397699"
         ],
         "sample_size": 3,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
-      "employer-1": {
-        "id": "employer-1",
+      "employer-2": {
+        "id": "employer-2",
         "metric": "Natera",
         "value": 2,
         "posting_ids": [
@@ -320,13 +409,24 @@
           "greenhouse:natera:6209754004"
         ],
         "sample_size": 2,
-        "denominator": 5,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "employer-3": {
+        "id": "employer-3",
+        "metric": "CLEAR - Corporate",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:clear:8237847"
+        ],
+        "sample_size": 1,
+        "denominator": 22,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
       "disclosure": {
         "id": "disclosure",
         "metric": "Pay disclosure (%)",
-        "value": 100.0,
+        "value": 22.7,
         "posting_ids": [
           "greenhouse:mongodb:8274765",
           "greenhouse:mongodb:8352433",
@@ -335,7 +435,7 @@
           "greenhouse:natera:6209754004"
         ],
         "sample_size": 5,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Valid non-predicted salaries / relevant ads × 100, before currency and period filtering."
       },
       "median": {
@@ -348,7 +448,7 @@
           "greenhouse:mongodb:8397699"
         ],
         "sample_size": 3,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.5. No FX conversion."
       },
       "p25": {
@@ -361,7 +461,7 @@
           "greenhouse:mongodb:8397699"
         ],
         "sample_size": 3,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.25. No FX conversion."
       },
       "p75": {
@@ -374,11 +474,91 @@
           "greenhouse:mongodb:8397699"
         ],
         "sample_size": 3,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.75. No FX conversion."
       },
       "skill-0": {
         "id": "skill-0",
+        "metric": "Go",
+        "value": 5,
+        "posting_ids": [
+          "greenhouse:cloudflare:8245503",
+          "greenhouse:cloudflare:8250155",
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:mongodb:8274765"
+        ],
+        "sample_size": 5,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-1": {
+        "id": "skill-1",
+        "metric": "AI",
+        "value": 3,
+        "posting_ids": [
+          "greenhouse:cloudflare:8199958",
+          "greenhouse:cloudflare:8328562",
+          "greenhouse:cloudflare:8346149"
+        ],
+        "sample_size": 3,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-2": {
+        "id": "skill-2",
+        "metric": "Kubernetes",
+        "value": 3,
+        "posting_ids": [
+          "greenhouse:cloudflare:8263016",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:cloudflare:8397865"
+        ],
+        "sample_size": 3,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-3": {
+        "id": "skill-3",
+        "metric": "observability",
+        "value": 3,
+        "posting_ids": [
+          "greenhouse:cloudflare:8383577",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 3,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-4": {
+        "id": "skill-4",
+        "metric": "Rust",
+        "value": 3,
+        "posting_ids": [
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:cloudflare:8397865",
+          "greenhouse:mongodb:8274765"
+        ],
+        "sample_size": 3,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-5": {
+        "id": "skill-5",
+        "metric": "TypeScript",
+        "value": 3,
+        "posting_ids": [
+          "greenhouse:cloudflare:8245503",
+          "greenhouse:cloudflare:8383586",
+          "greenhouse:cloudflare:8397865"
+        ],
+        "sample_size": 3,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-6": {
+        "id": "skill-6",
         "metric": "Apex",
         "value": 2,
         "posting_ids": [
@@ -386,11 +566,35 @@
           "greenhouse:natera:6209754004"
         ],
         "sample_size": 2,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
-      "skill-1": {
-        "id": "skill-1",
+      "skill-7": {
+        "id": "skill-7",
+        "metric": "C++",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:cloudflare:8269100",
+          "greenhouse:mongodb:8274765"
+        ],
+        "sample_size": 2,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-8": {
+        "id": "skill-8",
+        "metric": "distributed systems",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:cloudflare:8250155",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 2,
+        "denominator": 22,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-9": {
+        "id": "skill-9",
         "metric": "Flows",
         "value": 2,
         "posting_ids": [
@@ -398,108 +602,88 @@
           "greenhouse:natera:6209754004"
         ],
         "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-2": {
-        "id": "skill-2",
-        "metric": "Lightning Web Components (LWC)",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:natera:6209752004",
-          "greenhouse:natera:6209754004"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-3": {
-        "id": "skill-3",
-        "metric": "MuleSoft",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:natera:6209752004",
-          "greenhouse:natera:6209754004"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-4": {
-        "id": "skill-4",
-        "metric": "OAuth",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:natera:6209752004",
-          "greenhouse:natera:6209754004"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-5": {
-        "id": "skill-5",
-        "metric": "Observability",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:mongodb:8352433",
-          "greenhouse:mongodb:8397699"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-6": {
-        "id": "skill-6",
-        "metric": "REST APIs",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:natera:6209752004",
-          "greenhouse:natera:6209754004"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-7": {
-        "id": "skill-7",
-        "metric": "SOQL",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:natera:6209752004",
-          "greenhouse:natera:6209754004"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-8": {
-        "id": "skill-8",
-        "metric": "SSO",
-        "value": 2,
-        "posting_ids": [
-          "greenhouse:natera:6209752004",
-          "greenhouse:natera:6209754004"
-        ],
-        "sample_size": 2,
-        "denominator": 5,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-9": {
-        "id": "skill-9",
-        "metric": "Ansible",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:mongodb:8274765"
-        ],
-        "sample_size": 1,
-        "denominator": 5,
+        "denominator": 22,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       }
     },
     "skill_mentions": {
+      "greenhouse:clear:8237847": [],
+      "greenhouse:cloudflare:8157281": [],
+      "greenhouse:cloudflare:8199958": [
+        "AI",
+        "iteration",
+        "solving tough problems"
+      ],
+      "greenhouse:cloudflare:8243201": [],
+      "greenhouse:cloudflare:8245503": [
+        "Go",
+        "TypeScript",
+        "RESTful APIs",
+        "gRPC",
+        "SQL",
+        "PostgreSQL",
+        "threat modeling",
+        "incident response"
+      ],
+      "greenhouse:cloudflare:8248635": [],
+      "greenhouse:cloudflare:8250155": [
+        "Go",
+        "distributed systems",
+        "RESTful APIs",
+        "SQL",
+        "PostgreSQL",
+        "caching",
+        "concurrency",
+        "Unix/Linux"
+      ],
+      "greenhouse:cloudflare:8263016": [
+        "Kubernetes"
+      ],
+      "greenhouse:cloudflare:8269100": [
+        "Rust",
+        "Go",
+        "C++",
+        "concurrency control",
+        "isolation",
+        "replication",
+        "snapshots",
+        "query execution"
+      ],
+      "greenhouse:cloudflare:8328562": [
+        "AI",
+        "Infrastructure Planning"
+      ],
+      "greenhouse:cloudflare:8346149": [
+        "AI"
+      ],
+      "greenhouse:cloudflare:8383577": [
+        "authentication",
+        "authorization",
+        "observability"
+      ],
+      "greenhouse:cloudflare:8383586": [
+        "TypeScript",
+        "Go",
+        "Bash",
+        "CI/CD",
+        "GitOps",
+        "Kubernetes"
+      ],
+      "greenhouse:cloudflare:8397865": [
+        "Golang",
+        "TypeScript",
+        "Rust",
+        "Kafka",
+        "Redis",
+        "Kubernetes",
+        "Terraform",
+        "PostgresSQL"
+      ],
+      "greenhouse:cloudflare:8401119": [],
+      "greenhouse:cloudflare:8401122": [],
+      "greenhouse:cloudflare:8431866": [],
       "greenhouse:mongodb:8274765": [
-        "Go (Golang)",
+        "Go",
         "Python",
         "C",
         "C++",
@@ -512,21 +696,21 @@
         "Database Integration",
         "Observability",
         "MongoDB",
+        "Search",
         "Ecosystem Integrations"
       ],
       "greenhouse:mongodb:8397699": [
         "Java",
+        "JVM",
         "distributed systems",
+        "databases",
         "data modeling",
         "APIs",
-        "observability",
-        "idempotency",
-        "reconciliation",
-        "auditability"
+        "observability"
       ],
       "greenhouse:natera:6209752004": [
         "Apex",
-        "Lightning Web Components (LWC)",
+        "Lightning Web Components",
         "Flows",
         "SOQL",
         "REST APIs",
@@ -536,7 +720,7 @@
       ],
       "greenhouse:natera:6209754004": [
         "Apex",
-        "Lightning Web Components (LWC)",
+        "Lightning Web Components",
         "Flows",
         "SOQL",
         "REST APIs",
@@ -547,14 +731,303 @@
     },
     "postings": [
       {
+        "id": "greenhouse:clear:8237847",
+        "source": "Greenhouse",
+        "provider_id": "8237847",
+        "title": "Software Development Engineer II",
+        "employer": "CLEAR - Corporate",
+        "location": "Austin, Texas; TXHQ",
+        "created": "2026-10-14T11:12:39-04:00",
+        "retrieved": "2026-12-14T20:46:52.222429Z",
+        "url": "https://job-boards.greenhouse.io/clear/jobs/8237847",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8157281",
+        "source": "Greenhouse",
+        "provider_id": "8157281",
+        "title": "Staff Software Engineer - Integrated Network Strategy",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; New York, NY; San Francisco, CA; Austin, US; New York, US; San Francisco, US",
+        "created": "2026-09-21T11:52:41-04:00",
+        "retrieved": "2026-12-14T20:46:52.300617Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8157281?gh_jid=8157281",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8199958",
+        "source": "Greenhouse",
+        "provider_id": "8199958",
+        "title": "Software Engineer Intern (2027) - Austin, TX",
+        "employer": "Cloudflare",
+        "location": "In-Office; Austin, TX; Austin, US",
+        "created": "2026-09-16T21:57:53-04:00",
+        "retrieved": "2026-12-14T20:46:52.303471Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8199958?gh_jid=8199958",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8243201",
+        "source": "Greenhouse",
+        "provider_id": "8243201",
+        "title": "Senior Software Engineer - Security Platform",
+        "employer": "Cloudflare",
+        "location": "Distributed; Atlanta, GA; Austin, TX; Canada; Denver, CO; New York, NY; Remote US; San Francisco, CA; Seattle, WA; Toronto, ON; Washington, DC; Toronto, Canada; Washington DC, US",
+        "created": "2026-10-07T15:01:44-04:00",
+        "retrieved": "2026-12-14T20:46:57.154691Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8243201?gh_jid=8243201",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8245503",
+        "source": "Greenhouse",
+        "provider_id": "8245503",
+        "title": "Vulnerability Defense Software Engineer, Cloudforce One",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; Washington, DC; Washington DC, US",
+        "created": "2026-10-02T15:35:35-04:00",
+        "retrieved": "2026-12-14T20:46:52.298280Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8245503?gh_jid=8245503",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8248635",
+        "source": "Greenhouse",
+        "provider_id": "8248635",
+        "title": "Software Engineer, Mobile SDK",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX",
+        "created": "2026-10-02T15:53:03-04:00",
+        "retrieved": "2026-12-14T20:46:57.124430Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8248635?gh_jid=8248635",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8250155",
+        "source": "Greenhouse",
+        "provider_id": "8250155",
+        "title": "Software Engineer, Cloudflare for SaaS",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; Austin, US",
+        "created": "2026-10-05T13:57:47-04:00",
+        "retrieved": "2026-12-14T20:46:57.132197Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8250155?gh_jid=8250155",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8263016",
+        "source": "Greenhouse",
+        "provider_id": "8263016",
+        "title": "Senior Software Engineer - Kubernetes Platform",
+        "employer": "Cloudflare",
+        "location": "Distributed; Hybrid; Atlanta, GA; Austin, TX; Canada; Denver, CO; New York, NY; Remote US; San Francisco, CA; Seattle, WA; Toronto, ON; Washington, DC; Austin, US; Toronto, Canada; Washington DC, US",
+        "created": "2026-11-05T19:01:53-05:00",
+        "retrieved": "2026-12-14T20:46:36.445234Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8263016?gh_jid=8263016",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8269100",
+        "source": "Greenhouse",
+        "provider_id": "8269100",
+        "title": "Senior Software Engineer, Distributed Databases",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; London, United Kingdom; New York, NY; San Francisco, CA; Seattle, WA; London, UK",
+        "created": "2026-10-13T18:19:07-04:00",
+        "retrieved": "2026-12-14T20:46:57.145427Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8269100?gh_jid=8269100",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8328562",
+        "source": "Greenhouse",
+        "provider_id": "8328562",
+        "title": "Senior Software Engineer, AI & Infrastructure Planning",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; Lisbon, Portugal; London, United Kingdom; London, UK",
+        "created": "2026-11-04T20:18:11-05:00",
+        "retrieved": "2026-12-14T20:46:36.430158Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8328562?gh_jid=8328562",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8346149",
+        "source": "Greenhouse",
+        "provider_id": "8346149",
+        "title": "Senior Software Engineer - ZTC",
+        "employer": "Cloudflare",
+        "location": "In-Office; Austin, TX; Lisbon, Portugal; London, United Kingdom; London, UK",
+        "created": "2026-11-05T07:03:34-05:00",
+        "retrieved": "2026-12-14T20:46:36.472343Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8346149?gh_jid=8346149",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8383577",
+        "source": "Greenhouse",
+        "provider_id": "8383577",
+        "title": "Principal Software Engineer, Identity & Access Management",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX",
+        "created": "2026-11-16T11:14:50-05:00",
+        "retrieved": "2026-12-14T20:46:03.147764Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8383577?gh_jid=8383577",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8383586",
+        "source": "Greenhouse",
+        "provider_id": "8383586",
+        "title": "Senior Software Engineer",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; Lisbon, Portugal; London, United Kingdom; New York, NY; London, UK",
+        "created": "2026-11-17T10:45:54-05:00",
+        "retrieved": "2026-12-14T20:46:03.154689Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8383586?gh_jid=8383586",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8397865",
+        "source": "Greenhouse",
+        "provider_id": "8397865",
+        "title": "Senior Software Engineer (Threat Intelligence), Cloudforce One",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Austin, TX; London, United Kingdom; New York, NY; San Francisco, CA; Washington, DC; Austin, US; London, UK; Washington DC, US",
+        "created": "2026-11-23T08:11:36-05:00",
+        "retrieved": "2026-12-14T20:46:03.139137Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8397865?gh_jid=8397865",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8401119",
+        "source": "Greenhouse",
+        "provider_id": "8401119",
+        "title": "Systems Engineer - Network Data Plane Software",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Atlanta, GA; Austin, TX; Champaign, IL; Lisbon, Portugal; London, United Kingdom; Seattle, WA; Washington, DC; Austin, US; Champaign, US; London, UK",
+        "created": "2026-11-20T20:56:07-05:00",
+        "retrieved": "2026-12-14T20:46:03.144617Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8401119?gh_jid=8401119",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8401122",
+        "source": "Greenhouse",
+        "provider_id": "8401122",
+        "title": "Systems Engineer - Network Software Performance",
+        "employer": "Cloudflare",
+        "location": "Hybrid; Atlanta, GA; Austin, TX; Champaign, IL; Lisbon, Portugal; London, United Kingdom; Seattle, WA; Washington, DC; Austin, US; Champaign, US; London, UK",
+        "created": "2026-11-20T20:57:14-05:00",
+        "retrieved": "2026-12-14T20:46:03.152172Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8401122?gh_jid=8401122",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:cloudflare:8431866",
+        "source": "Greenhouse",
+        "provider_id": "8431866",
+        "title": "Senior Software Engineer, CockroachDB",
+        "employer": "Cloudflare",
+        "location": "In-Office; Austin, TX; London, United Kingdom; London, UK",
+        "created": "2026-12-03T06:31:24-05:00",
+        "retrieved": "2026-12-14T20:46:03.149769Z",
+        "url": "https://boards.greenhouse.io/cloudflare/jobs/8431866?gh_jid=8431866",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
         "id": "greenhouse:mongodb:8274765",
         "source": "Greenhouse",
         "provider_id": "8274765",
         "title": "Senior Software Engineer (SRE), Infrastructure Security",
         "employer": "MongoDB",
-        "location": "Austin; Boston; Chicago; Dallas; Denver; New York City; San Francisco; Seattle; United States; Washington DC",
+        "location": "Austin; Boston; Chicago; Dallas; Denver; New York City; San Francisco; Seattle; United States; Washington DC; Dallas",
         "created": "2026-10-12T14:32:12-04:00",
-        "retrieved": "2026-12-14T19:00:21.948720Z",
+        "retrieved": "2026-12-14T20:46:57.250564Z",
         "url": "https://www.mongodb.com/careers/job/?gh_jid=8274765",
         "description": "",
         "salary_min": 126000.0,
@@ -569,9 +1042,9 @@
         "provider_id": "8352433",
         "title": "Senior Software Engineer, Database Integration & Observability",
         "employer": "MongoDB",
-        "location": "Austin; Boston; Chicago; Dallas; New York City; Palo Alto; San Francisco; Seattle; United States",
+        "location": "Austin; Boston; Chicago; Dallas; New York City; Palo Alto; San Francisco; Seattle; United States; Seattle",
         "created": "2026-11-05T14:17:34-05:00",
-        "retrieved": "2026-12-14T19:00:12.085839Z",
+        "retrieved": "2026-12-14T20:46:36.502339Z",
         "url": "https://www.mongodb.com/careers/job/?gh_jid=8352433",
         "description": "",
         "salary_min": 126000.0,
@@ -586,9 +1059,9 @@
         "provider_id": "8397699",
         "title": "Senior Software Engineer, Cloud Payments",
         "employer": "MongoDB",
-        "location": "Atlanta; Austin; Boston; Chicago; Dallas; Denver; Los Angeles; New York City; Palo Alto; Princeton; San Francisco; Seattle; United States; Washington DC",
+        "location": "Atlanta; Austin; Boston; Chicago; Dallas; Denver; Los Angeles; New York City; Palo Alto; Princeton; San Francisco; Seattle; United States; Washington DC; New York City",
         "created": "2026-11-18T17:08:42-05:00",
-        "retrieved": "2026-12-14T18:59:52.665919Z",
+        "retrieved": "2026-12-14T20:46:03.142300Z",
         "url": "https://www.mongodb.com/careers/job/?gh_jid=8397699",
         "description": "",
         "salary_min": 126000.0,
@@ -603,9 +1076,9 @@
         "provider_id": "6209752004",
         "title": "Senior Salesforce Software Engineer",
         "employer": "Natera",
-        "location": "Austin, TX",
+        "location": "Austin, TX; US - TX",
         "created": "2026-09-29T14:24:08-04:00",
-        "retrieved": "2026-12-14T19:00:21.947116Z",
+        "retrieved": "2026-12-14T20:46:52.308402Z",
         "url": "https://job-boards.greenhouse.io/natera/jobs/6209752004",
         "description": "",
         "salary_min": 125000.0,
@@ -620,9 +1093,9 @@
         "provider_id": "6209754004",
         "title": "Salesforce Software Engineer",
         "employer": "Natera",
-        "location": "Austin, TX",
+        "location": "Austin, TX; US - TX - Austin",
         "created": "2026-09-29T14:18:51-04:00",
-        "retrieved": "2026-12-14T19:00:21.945102Z",
+        "retrieved": "2026-12-14T20:46:52.336903Z",
         "url": "https://job-boards.greenhouse.io/natera/jobs/6209754004",
         "description": "",
         "salary_min": 105700.0,

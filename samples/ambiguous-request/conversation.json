@@ -1,0 +1,35 @@
+[
+  {
+    "role": "user",
+    "content": "Engineer, Texas"
+  },
+  {
+    "role": "assistant",
+    "kind": "clarification",
+    "question": "Which specific role or specialism should we look for?"
+  },
+  {
+    "role": "user",
+    "kind": "clarification_answer",
+    "content": "Software Engineer"
+  },
+  {
+    "role": "assistant",
+    "kind": "clarification",
+    "question": "Which city in Texas, or should we search statewide?"
+  },
+  {
+    "role": "user",
+    "kind": "clarification_answer",
+    "content": "Austin, Texas, USA"
+  },
+  {
+    "role": "assistant",
+    "kind": "brief",
+    "sentences": [
+      "For Software Engineer in Austin, Texas, the sample contained 22 matching postings and 4 named employers.",
+      "Median annual pay was USD 187,000.00.",
+      "Treat the findings as directional."
+    ]
+  }
+]

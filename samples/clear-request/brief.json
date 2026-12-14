@@ -1,30 +1,30 @@
 {
   "role": "Data Analyst",
   "location": "Bangalore",
-  "generated": "2026-12-14T18:58:29.071629Z",
-  "source": "Greenhouse Job Board API · https://developers.greenhouse.io/job-board.html",
+  "generated": "2026-12-14T20:44:41.186311Z",
+  "source": "Public Employer Boards (Greenhouse, Ashby, Lever, SmartRecruiters)",
   "summary": {
     "sentences": [
-      "For Data Analyst in Bangalore, the sample contained 2 matching postings and 2 named employers.",
+      "For Data Analyst in Bangalore, the sample contained 4 matching postings and 3 named employers.",
       "No comparable annual pay was available.",
       "Treat the findings as directional."
     ]
   },
   "insights": [
     {
-      "text": "2 distinct postings matched the hiring scope.",
+      "text": "4 distinct postings matched the hiring scope.",
       "confidence": "Low",
-      "support": 2,
+      "support": 4,
       "evidence_id": "demand"
     },
     {
-      "text": "0 of 2 dated postings appeared in the last seven days.",
+      "text": "0 of 4 dated postings appeared in the last seven days.",
       "confidence": "Low",
       "support": 0,
       "evidence_id": "recent"
     },
     {
-      "text": "0 of 2 matching ads included non-estimated pay.",
+      "text": "0 of 4 matching ads included non-estimated pay.",
       "confidence": "Low",
       "support": 0,
       "evidence_id": "disclosure"
@@ -36,35 +36,41 @@
       "evidence_id": "median"
     },
     {
-      "text": "accounting appeared in 50.0% of matching ads.",
+      "text": "AI appeared in 50.0% of matching ads.",
       "confidence": "Low",
-      "support": 1,
+      "support": 2,
       "evidence_id": "skill-0"
     },
     {
-      "text": "Everpure advertised 1 matching role.",
+      "text": "Eurofins advertised 2 matching roles.",
       "confidence": "Low",
-      "support": 1,
+      "support": 2,
       "evidence_id": "employer-0"
     }
   ],
   "demand": {
-    "relevant": 2,
+    "relevant": 4,
     "recent_7d": 0,
-    "dated": 2,
-    "employer_count": 2,
+    "dated": 4,
+    "employer_count": 3,
     "employers": [
       {
-        "name": "Everpure",
-        "count": 1,
+        "name": "Eurofins",
+        "count": 2,
         "percent": 50.0,
         "evidence_id": "employer-0"
       },
       {
+        "name": "Everpure",
+        "count": 1,
+        "percent": 25.0,
+        "evidence_id": "employer-1"
+      },
+      {
         "name": "Stripe",
         "count": 1,
-        "percent": 50.0,
-        "evidence_id": "employer-1"
+        "percent": 25.0,
+        "evidence_id": "employer-2"
       }
     ]
   },
@@ -80,63 +86,63 @@
   },
   "skills": [
     {
-      "name": "accounting",
-      "count": 1,
+      "name": "AI",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-0"
     },
     {
-      "name": "AI",
-      "count": 1,
+      "name": "analytical models",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-1"
     },
     {
-      "name": "AI/GenAI tools",
-      "count": 1,
+      "name": "automation",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-2"
     },
     {
-      "name": "BvA (variance analysis)",
-      "count": 1,
+      "name": "Business Intelligence",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-3"
     },
     {
-      "name": "data profiling",
-      "count": 1,
+      "name": "dashboards",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-4"
     },
     {
-      "name": "data quality rule development",
-      "count": 1,
+      "name": "Data Analytics",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-5"
     },
     {
-      "name": "documentation",
-      "count": 1,
+      "name": "predictive models",
+      "count": 2,
       "percent": 50.0,
       "evidence_id": "skill-6"
     },
     {
-      "name": "financial analysis",
+      "name": "accounting",
       "count": 1,
-      "percent": 50.0,
+      "percent": 25.0,
       "evidence_id": "skill-7"
     },
     {
-      "name": "financial forecasting",
+      "name": "accruals",
       "count": 1,
-      "percent": 50.0,
+      "percent": 25.0,
       "evidence_id": "skill-8"
     },
     {
-      "name": "issue investigation",
+      "name": "attribute definitions",
       "count": 1,
-      "percent": 50.0,
+      "percent": 25.0,
       "evidence_id": "skill-9"
     }
   ],
@@ -144,13 +150,13 @@
     "title": "Data Analyst",
     "band": null,
     "skills": [
-      "accounting",
       "AI",
-      "AI/GenAI tools",
-      "BvA (variance analysis)",
-      "data profiling"
+      "Business Intelligence",
+      "dashboards",
+      "analytical models",
+      "automation"
     ],
-    "action": "Lead with accounting and AI. Separate essentials from preferences.",
+    "action": "Lead with AI and Business Intelligence. Separate essentials from preferences.",
     "emphasis": "skills",
     "fallback": false
   },
@@ -165,8 +171,8 @@
     "plan": {
       "titles": [
         "Data Analyst",
-        "Analytics Analyst",
-        "Data Insights Analyst"
+        "Business Data Analyst",
+        "Analytics Analyst"
       ],
       "location": "Bangalore",
       "days": 30,
@@ -183,48 +189,48 @@
           "pages": 1
         },
         "change": "Initial search",
-        "retrieved": 0,
-        "relevant_total": 0
+        "retrieved": 2,
+        "relevant_total": 2
       },
       {
         "query": {
-          "title": "Analytics Analyst",
+          "title": "Business Data Analyst",
           "location": "Bangalore",
           "country": "in",
           "days": 60,
           "radius": 0,
           "pages": 1
         },
-        "change": "title: Data Analyst → Analytics Analyst, days: 30 → 60",
-        "retrieved": 1,
-        "relevant_total": 1
+        "change": "title: Data Analyst → Business Data Analyst, days: 30 → 60",
+        "retrieved": 3,
+        "relevant_total": 3
       },
       {
         "query": {
-          "title": "Data Insights Analyst",
+          "title": "Analytics Analyst",
           "location": "Bangalore",
           "country": "in",
           "days": 90,
           "radius": 0,
           "pages": 1
         },
-        "change": "title: Analytics Analyst → Data Insights Analyst, days: 60 → 90",
-        "retrieved": 2,
-        "relevant_total": 2
+        "change": "title: Business Data Analyst → Analytics Analyst, days: 60 → 90",
+        "retrieved": 4,
+        "relevant_total": 4
       }
     ],
-    "raw": 3,
+    "raw": 9,
     "invalid": 0,
-    "duplicates": 1,
+    "duplicates": 5,
     "irrelevant": 0,
-    "analysed": 2,
+    "analysed": 4,
     "unanalysed": 0,
     "assumptions": [
       "The sample measures advertised demand, not candidate supply or time to hire.",
-      "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
-      "Boards searched: airbnb, anthropic, cloudflare, databricks, deliveroo, elastic, figma, gitlab, glance, groww, hellofresh, inmobi, intercom, mongodb, monzo, natera, okta, purestorage, rubrik, samsara, smartsheet, stripe, toast, zscaler.",
-      "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
-      "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+      "Selected public employer boards only across Greenhouse, Ashby, Lever, and SmartRecruiters. No matches does not mean no local jobs.",
+      "Boards searched: adyen, affirm, airbnb, airtable, andurilindustries, anthropic, asana, ashby:alan, ashby:cognition, ashby:cohere, ashby:deliveroo, ashby:elevenlabs, ashby:harvey, ashby:helsing, ashby:linear, ashby:lovable, ashby:modal, ashby:notion, ashby:openai, ashby:perplexity, ashby:plaid, ashby:posthog, ashby:ramp, ashby:replit, ashby:runway, ashby:suno, ashby:supabase, ashby:synthesia, ashby:vanta, ashby:wayve, ashby:writer, brex, canonical, carta, celonis, chime, clear, cleo, cloudflare, cockroachlabs, coinbase, coreweave, coursera, databricks, datadog, deliveroo, discord, doordashusa, dropbox, druva, duolingo, elastic, faire, figma, flatironhealth, flexport, gitlab, glance, gocardless, grafanalabs, graphcore, groww, gusto, hellofresh, hubspotjobs, inmobi, instacart, intercom, klaviyo, launchdarkly, lever:palantir, lever:zoox, lucidmotors, lyft, mavenclinic, mixpanel, mongodb, monzo, n26, natera, netlify, okta, oscar, pinterest, planetscale, purestorage, reddit, roblox, rubrik, samsara, scaleai, smartrecruiters:BoschGroup, smartrecruiters:Devoteam, smartrecruiters:Eurofins, smartrecruiters:Experian, smartrecruiters:Wise, smartsheet, spacex, squarespace, stripe, tide, toast, twilio, vercel, verkada, waymo, wise, ziprecruiter, zscaler.",
+      "Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+      "Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.",
       "Hourly × 2,080; monthly × 12. No currency conversion.",
       "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded."
     ],
@@ -238,25 +244,29 @@
       "demand": {
         "id": "demand",
         "metric": "Relevant postings",
-        "value": 2,
+        "value": 4,
         "posting_ids": [
           "greenhouse:purestorage:8212868",
-          "greenhouse:stripe:8364868"
+          "greenhouse:stripe:8364868",
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
         ],
-        "sample_size": 2,
-        "denominator": 2,
+        "sample_size": 4,
+        "denominator": 4,
         "method": "Unique ads accepted by the relevance review."
       },
       "dated": {
         "id": "dated",
         "metric": "Dated ads",
-        "value": 2,
+        "value": 4,
         "posting_ids": [
           "greenhouse:purestorage:8212868",
-          "greenhouse:stripe:8364868"
+          "greenhouse:stripe:8364868",
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
         ],
-        "sample_size": 2,
-        "denominator": 2,
+        "sample_size": 4,
+        "denominator": 4,
         "method": "Postings with usable publication dates."
       },
       "recent": {
@@ -265,41 +275,55 @@
         "value": 0,
         "posting_ids": [],
         "sample_size": 0,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Published within seven days of analysis."
       },
       "employers": {
         "id": "employers",
         "metric": "Hiring employers",
-        "value": 2,
+        "value": 3,
         "posting_ids": [
           "greenhouse:purestorage:8212868",
-          "greenhouse:stripe:8364868"
+          "greenhouse:stripe:8364868",
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
         ],
-        "sample_size": 2,
-        "denominator": 2,
+        "sample_size": 4,
+        "denominator": 4,
         "method": "Distinct employer names, ignoring case and repeated spaces. Unnamed employers excluded."
       },
       "employer-0": {
         "id": "employer-0",
+        "metric": "Eurofins",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "employer-1": {
+        "id": "employer-1",
         "metric": "Everpure",
         "value": 1,
         "posting_ids": [
           "greenhouse:purestorage:8212868"
         ],
         "sample_size": 1,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
-      "employer-1": {
-        "id": "employer-1",
+      "employer-2": {
+        "id": "employer-2",
         "metric": "Stripe",
         "value": 1,
         "posting_ids": [
           "greenhouse:stripe:8364868"
         ],
         "sample_size": 1,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
       "disclosure": {
@@ -308,7 +332,7 @@
         "value": 0.0,
         "posting_ids": [],
         "sample_size": 0,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Valid non-predicted salaries / relevant ads × 100, before currency and period filtering."
       },
       "median": {
@@ -317,7 +341,7 @@
         "value": null,
         "posting_ids": [],
         "sample_size": 0,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.5. No FX conversion."
       },
       "p25": {
@@ -326,7 +350,7 @@
         "value": null,
         "posting_ids": [],
         "sample_size": 0,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.25. No FX conversion."
       },
       "p75": {
@@ -335,139 +359,166 @@
         "value": null,
         "posting_ids": [],
         "sample_size": 0,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.75. No FX conversion."
       },
       "skill-0": {
         "id": "skill-0",
+        "metric": "AI",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-1": {
+        "id": "skill-1",
+        "metric": "analytical models",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-2": {
+        "id": "skill-2",
+        "metric": "automation",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-3": {
+        "id": "skill-3",
+        "metric": "Business Intelligence",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-4": {
+        "id": "skill-4",
+        "metric": "dashboards",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-5": {
+        "id": "skill-5",
+        "metric": "Data Analytics",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-6": {
+        "id": "skill-6",
+        "metric": "predictive models",
+        "value": 2,
+        "posting_ids": [
+          "smartrecruiters:Eurofins:744000165073809",
+          "smartrecruiters:Eurofins:744000165074564"
+        ],
+        "sample_size": 2,
+        "denominator": 4,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-7": {
+        "id": "skill-7",
         "metric": "accounting",
         "value": 1,
         "posting_ids": [
           "greenhouse:stripe:8364868"
         ],
         "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-1": {
-        "id": "skill-1",
-        "metric": "AI",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:stripe:8364868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-2": {
-        "id": "skill-2",
-        "metric": "AI/GenAI tools",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:purestorage:8212868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-3": {
-        "id": "skill-3",
-        "metric": "BvA (variance analysis)",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:stripe:8364868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-4": {
-        "id": "skill-4",
-        "metric": "data profiling",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:purestorage:8212868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-5": {
-        "id": "skill-5",
-        "metric": "data quality rule development",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:purestorage:8212868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-6": {
-        "id": "skill-6",
-        "metric": "documentation",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:purestorage:8212868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
-        "method": "Distinct matching ads. Share = count / relevant sample × 100."
-      },
-      "skill-7": {
-        "id": "skill-7",
-        "metric": "financial analysis",
-        "value": 1,
-        "posting_ids": [
-          "greenhouse:stripe:8364868"
-        ],
-        "sample_size": 1,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
       "skill-8": {
         "id": "skill-8",
-        "metric": "financial forecasting",
+        "metric": "accruals",
         "value": 1,
         "posting_ids": [
           "greenhouse:stripe:8364868"
         ],
         "sample_size": 1,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       },
       "skill-9": {
         "id": "skill-9",
-        "metric": "issue investigation",
+        "metric": "attribute definitions",
         "value": 1,
         "posting_ids": [
           "greenhouse:purestorage:8212868"
         ],
         "sample_size": 1,
-        "denominator": 2,
+        "denominator": 4,
         "method": "Distinct matching ads. Share = count / relevant sample × 100."
       }
     },
     "skill_mentions": {
       "greenhouse:purestorage:8212868": [
-        "AI/GenAI tools",
         "data profiling",
         "data quality rule development",
-        "documentation",
-        "issue investigation",
         "root-cause analysis",
+        "data requirements",
+        "attribute definitions",
+        "validation rules",
         "source-to-target analysis",
-        "reconciliation"
+        "MDM"
       ],
       "greenhouse:stripe:8364868": [
         "month end close processes",
         "accounting",
+        "accruals",
         "opex management",
         "financial analysis",
         "financial forecasting",
-        "BvA (variance analysis)",
-        "AI"
+        "BvA (variance analysis)"
+      ],
+      "smartrecruiters:Eurofins:744000165073809": [
+        "Data Analytics",
+        "Business Intelligence",
+        "dashboards",
+        "analytical models",
+        "predictive models",
+        "AI",
+        "automation",
+        "business applications"
+      ],
+      "smartrecruiters:Eurofins:744000165074564": [
+        "Power Platform",
+        "Data Analytics",
+        "Business Intelligence",
+        "dashboards",
+        "analytical models",
+        "predictive models",
+        "AI",
+        "automation"
       ]
     },
     "postings": [
@@ -477,9 +528,9 @@
         "provider_id": "8212868",
         "title": "Senior MDM Product Data Analyst (Bangalore, in-person)",
         "employer": "Everpure",
-        "location": "Bangalore, India",
+        "location": "Bangalore, India; Office - Bangalore",
         "created": "2026-09-25T08:19:37-04:00",
-        "retrieved": "2026-12-14T18:59:03.806415Z",
+        "retrieved": "2026-12-14T20:45:27.908282Z",
         "url": "https://job-boards.greenhouse.io/purestorage/jobs/8212868",
         "description": "",
         "salary_min": null,
@@ -494,10 +545,44 @@
         "provider_id": "8364868",
         "title": "Finance and Strategy Data Analyst",
         "employer": "Stripe",
-        "location": "Bengaluru",
+        "location": "Bengaluru; India Locations",
         "created": "2026-11-11T07:40:40-05:00",
-        "retrieved": "2026-12-14T18:58:43.871984Z",
+        "retrieved": "2026-12-14T20:45:06.331238Z",
         "url": "https://stripe.com/jobs/search?gh_jid=8364868",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "smartrecruiters:Eurofins:744000165073809",
+        "source": "SmartRecruiters",
+        "provider_id": "744000165073809",
+        "title": "Senior Data Analyst",
+        "employer": "Eurofins",
+        "location": "Bengaluru, KA, India",
+        "created": "2026-12-03T15:30:07.959000Z",
+        "retrieved": "2026-12-14T20:44:48.549306Z",
+        "url": "https://jobs.smartrecruiters.com/Eurofins/744000165073809-senior-data-analyst",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "smartrecruiters:Eurofins:744000165074564",
+        "source": "SmartRecruiters",
+        "provider_id": "744000165074564",
+        "title": "BI/Data Analyst - Power Platform",
+        "employer": "Eurofins",
+        "location": "Bengaluru, KA, India",
+        "created": "2026-12-03T15:36:36.100000Z",
+        "retrieved": "2026-12-14T20:44:48.549306Z",
+        "url": "https://jobs.smartrecruiters.com/Eurofins/744000165074564-bi-data-analyst-power-platform",
         "description": "",
         "salary_min": null,
         "salary_max": null,

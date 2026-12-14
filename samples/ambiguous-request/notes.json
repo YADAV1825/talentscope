@@ -31,8 +31,8 @@
         "pages": 1
       },
       "change": "Initial search",
-      "retrieved": 1,
-      "relevant_total": 1
+      "retrieved": 7,
+      "relevant_total": 7
     },
     {
       "query": {
@@ -44,8 +44,8 @@
         "pages": 1
       },
       "change": "title: Software Engineer → Software Development Engineer, days: 30 → 60",
-      "retrieved": 2,
-      "relevant_total": 2
+      "retrieved": 11,
+      "relevant_total": 11
     },
     {
       "query": {
@@ -57,22 +57,22 @@
         "pages": 1
       },
       "change": "title: Software Development Engineer → Software Developer, days: 60 → 90",
-      "retrieved": 5,
-      "relevant_total": 5
+      "retrieved": 22,
+      "relevant_total": 22
     }
   ],
-  "raw": 8,
+  "raw": 40,
   "invalid": 0,
-  "duplicates": 3,
+  "duplicates": 18,
   "irrelevant": 0,
-  "analysed": 5,
+  "analysed": 22,
   "unanalysed": 0,
   "assumptions": [
     "The sample measures advertised demand, not candidate supply or time to hire.",
-    "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
-    "Boards searched: airbnb, anthropic, cloudflare, databricks, deliveroo, elastic, figma, gitlab, glance, groww, hellofresh, inmobi, intercom, mongodb, monzo, natera, okta, purestorage, rubrik, samsara, smartsheet, stripe, toast, zscaler.",
-    "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
-    "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+    "Selected public employer boards only across Greenhouse, Ashby, Lever, and SmartRecruiters. No matches does not mean no local jobs.",
+    "Boards searched: adyen, affirm, airbnb, airtable, andurilindustries, anthropic, asana, ashby:alan, ashby:cognition, ashby:cohere, ashby:deliveroo, ashby:elevenlabs, ashby:harvey, ashby:helsing, ashby:linear, ashby:lovable, ashby:modal, ashby:notion, ashby:openai, ashby:perplexity, ashby:plaid, ashby:posthog, ashby:ramp, ashby:replit, ashby:runway, ashby:suno, ashby:supabase, ashby:synthesia, ashby:vanta, ashby:wayve, ashby:writer, brex, canonical, carta, celonis, chime, clear, cleo, cloudflare, cockroachlabs, coinbase, coreweave, coursera, databricks, datadog, deliveroo, discord, doordashusa, dropbox, druva, duolingo, elastic, faire, figma, flatironhealth, flexport, gitlab, glance, gocardless, grafanalabs, graphcore, groww, gusto, hellofresh, hubspotjobs, inmobi, instacart, intercom, klaviyo, launchdarkly, lever:palantir, lever:zoox, lucidmotors, lyft, mavenclinic, mixpanel, mongodb, monzo, n26, natera, netlify, okta, oscar, pinterest, planetscale, purestorage, reddit, roblox, rubrik, samsara, scaleai, smartrecruiters:BoschGroup, smartrecruiters:Devoteam, smartrecruiters:Eurofins, smartrecruiters:Experian, smartrecruiters:Wise, smartsheet, spacex, squarespace, stripe, tide, toast, twilio, vercel, verkada, waymo, wise, ziprecruiter, zscaler.",
+    "Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+    "Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.",
     "Hourly × 2,080; monthly × 12. No currency conversion.",
     "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded."
   ],

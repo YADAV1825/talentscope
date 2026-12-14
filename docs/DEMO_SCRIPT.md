@@ -1,9 +1,8 @@
 # Record a 2:40 walkthrough
 
-Before recording, configure the model key, verify `/api/ready`, review both samples and open
-the listed files at the indicated symbols. Keep the editor large enough to read. Close
-terminals showing secrets. Use the genuine completed clear report as a second tab in case
-the provider is slow. Say when you switch to a previous run.
+Production demo environment: <https://talentscope-three.vercel.app> (API readiness: <https://talentscope-api-production.up.railway.app/api/ready>).
+
+Before recording, confirm `/api/ready` returns `{"ready":true}`, review both committed sample directories, and open the listed source files at the indicated symbols. Keep the editor large enough to read cleanly. Close any terminal displaying `.env` keys. Keep the completed Bangalore or Austin report open in a second browser tab as backup in case live provider latency spikes. Say clearly if you switch tabs.
 
 **0:00–0:20 · `docs/GRAPH.md`, rendered Mermaid**
 
@@ -27,8 +26,7 @@ The pause node runs again, so it doesn't make paid calls.”
 **1:10–1:35 · `backend/app/agent/model.py` → `decide`; `backend/app/tools.py` → `make_tool`**
 
 “The model chooses a title through a bound search tool. I validate it against the plan
-before querying public Greenhouse boards. There are at most two expansions. Retrying a timeout is a separate
-operation, not another expansion.”
+before querying our 109 verified public ATS employer boards (Greenhouse primary with fail-open Ashby, Lever and SmartRecruiters adapters). There are at most two expansions. Retrying a timeout is a separate operation, not another expansion.”
 
 **1:35–2:00 · `backend/app/agent/routing.py` → `dispatch`, `coverage`; `backend/app/metrics.py` → `calculate`**
 

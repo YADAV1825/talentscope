@@ -1,5 +1,6 @@
 """Live smoke test and export. Never point this at an arbitrary HTTP report endpoint."""
 
+import json
 from pathlib import Path
 from uuid import uuid4
 
@@ -62,15 +63,45 @@ def live(settings: Settings, case: str):
 
 def main():
     root = Path(__file__).resolve().parents[2] / "samples"
+    # Generate submission samples using the multi-ATS public panel enabled in production.
+    settings = Settings(jobs_provider="public")
     for case, request in REQUESTS.items():
         directory = root / case
-        brief, markdown = live(Settings(), case)
+        brief, markdown = live(settings, case)
         directory.mkdir(exist_ok=True, parents=True)
+        conversation = [{"role": "user", "content": request}]
+        for ex in brief.notes.exchanges:
+            conversation.append(
+                {"role": "assistant", "kind": "clarification", "question": ex.question}
+            )
+            conversation.append(
+                {"role": "user", "kind": "clarification_answer", "content": ex.answer}
+            )
+        conversation.append(
+            {"role": "assistant", "kind": "brief", "sentences": brief.summary.sentences}
+        )
+        (directory / "request.json").write_text(
+            json.dumps(
+                {
+                    "request": request,
+                    "review_plan": False,
+                    "jobs_provider": settings.jobs_provider,
+                    "llm_model": settings.llm_model,
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+        (directory / "conversation.json").write_text(json.dumps(conversation, indent=2) + "\n")
         (directory / "brief.json").write_text(brief.model_dump_json(indent=2) + "\n")
         (directory / "brief.md").write_text(markdown)
-        (directory / "notes.json").write_text(brief.notes.model_dump_json(indent=2) + "\n")
+        notes_json = brief.notes.model_dump_json(indent=2) + "\n"
+        (directory / "run-notes.json").write_text(notes_json)
+        (directory / "notes.json").write_text(notes_json)
         (directory / "README.md").write_text(
-            f"# {request}\n\nGenerated {brief.generated.isoformat()}. See notes.json for the actual questions and answers.\n"
+            f"# {request}\n\nGenerated {brief.generated.isoformat()}. "
+            f"Matched {brief.demand.relevant} posting{'s' if brief.demand.relevant != 1 else ''}. "
+            "See conversation.json and run-notes.json for full traceability.\n"
         )
         print(
             f"Generated {case}: {brief.demand.relevant} relevant posting{'s' if brief.demand.relevant != 1 else ''}"

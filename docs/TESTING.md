@@ -73,17 +73,13 @@ currency assumptions and excerpts against the top skills. Recompute the median f
 IDs. Confirm the ambiguous sample records the actual exchange. Run a new, unseen role through
 the web app. Missing or thin coverage must be disclosed, never replaced by fixtures.
 
-## Local verification record
+## Verification record
 
-Python 3.12.14, PostgreSQL 18.7, Node 24.18.0, npm 11.16.0. With disposable PostgreSQL:
-**33 passed, 1 skipped** (opt-in live test); **4 Playwright journeys passed** with synthetic
-providers. Frontend type check, build, Biome, Ruff and application startup exercised.
-Browser MCP checked the unconfigured state and the fixture workflow after reconnecting.
-Two visual passes included corrections to narrow title editing, short-screen spacing,
-dark error contrast and singular wording. The separate `app.samples` command used live
-Token Harbor `deepseek-v4.1-flash:free` and public Greenhouse boards to produce both
-reports under `samples/`. All seven included posting IDs were checked against fresh
-detail responses. The Austin median matched the three eligible annual midpoints. Browser MCP
-also verified Product Designer in London with a live Deliveroo ad in the evidence drawer.
-Optional live Adzuna, a real Clerk session, Docker runtime,
-Supabase pooler and public host verification remain external checks.
+Python 3.12 (`uv`), PostgreSQL 17 (Supabase `us-east-1`), Node 24 (`npm`).
+
+- **Backend offline unit/graph/API/protocol tests (`uv run pytest -q`):** 42 passed, 2 skipped (`test_restart` requires `TEST_DATABASE_URL`, `test_live_clear` requires `RUN_LIVE=1`).
+- **Supabase PostgreSQL restart persistence (`TEST_DATABASE_URL=... uv run pytest -q`):** 40 passed, 1 skipped prior to final 2 mock-lease/coverage unit tests; verified pause -> `ConnectionPool` shutdown -> process restart -> `Command(resume=...)` completion against Supabase session pooler, plus live production Railway `restart-service` pause/resume of thread `#d724a638`.
+- **Live clear integration (`RUN_LIVE=1 JOBS_PROVIDER=public uv run pytest -q tests/test_live.py`):** 1 passed in 67.60s using Token Harbor `deepseek-v4.1-flash:free` and the 109-board public ATS panel.
+- **Sample generator (`uv run python -m app.samples`):** Produced verified real samples under `samples/clear-request/` (`Data Analyst, Bangalore` -> 4 matching postings) and `samples/ambiguous-request/` (`Engineer, Texas` -> `Software Engineer` / `Austin, Texas, USA` -> 22 matching postings, `USD 187,000.00` annual median).
+- **Frontend checks (`npm run lint && npm run build && CHROMIUM_PATH=/usr/bin/chromium npm test -- --fully-parallel`):** Clean Biome check, TypeScript typecheck, Vite build, and 4/4 Playwright responsive journeys (`1440x900`, `1280x720`, `768x1024`, `390x844`).
+- **Production Browser QA:** Verified guest workspace, live clear + ambiguous runs, reload mid-pause, controlled Railway restart mid-pause, Clerk Email OTP test logins (`eval.alpha+clerk_test`, `eval.beta+clerk_test`), 404 cross-owner isolation, sign-out cleanup, plan approval edits, niche bounded expansions, and JSON/Markdown exports. See [QA_REPORT.md](QA_REPORT.md).

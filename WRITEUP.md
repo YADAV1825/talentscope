@@ -1,32 +1,15 @@
 ## Architecture
 
-I used a LangGraph StateGraph because two decisions matter more than a fixed sequence:
-is the request clear, and have we found enough relevant jobs? The state keeps the hiring
-scope, search attempts, unique postings and results keyed by posting ID. A LangChain tool
-lets the model choose a search within a validated plan. I analyse new postings in parallel
-before checking coverage, so duplicate or unrelated results cannot fill the target.
-Python computes the numbers from individual ads. The model chooses a title, skill order
-and recommendation focus from supported options. JSON and Markdown share one validated brief.
+I built TalentScope on a LangGraph `StateGraph` because two control decisions matter more than a linear chain: whether the hiring scope is specific enough to research, and whether collected job evidence satisfies coverage targets. The typed state preserves parsed intent, clarification exchanges, editable search plans, bounded search attempts, unique `JobPosting` objects, and extracted per-posting findings keyed by ID. Intake (`Intent`), parallel batch classification (`Send` fan-out across 15-posting batches), and editorial synthesis (`Synthesis`) use strict JSON Schema outputs via DeepSeek V4.1 Flash on Token Harbor, while tool invocation binds `search_jobs` to server-validated parameters (`Query`). Crucially, `metrics.py` and `brief.py` perform every count, percentile quartile, currency check, and confidence grade deterministically in Python—preventing hallucinated compensation bands, cross-currency averaging, or dropped citations across JSON, Markdown, and interactive evidence drawers.
 
 ## Human-in-the-loop
 
-An ambiguous request pauses with up to three questions. The API saves the run ID as the
-checkpoint thread ID. Answering resumes that thread, then the graph checks the scope again.
-The pause node can run twice, so I kept model calls and job searches outside it.
-There is also an optional plan review. A stale answer cannot approve a later step.
+Ambiguous requests (such as `Engineer, Texas`) pause via LangGraph `interrupt()` with 1–3 targeted questions using the run UUID as the thread ID in PostgreSQL (`PostgresSaver`), while cross-run currency preferences persist in `PostgresStore`. Resuming with `Command(resume=...)` verifies Clerk/guest ownership and single-use `pause_id` locks (rejecting concurrent or replayed submissions with HTTP 409) before continuing cleanly across browser refreshes or server restarts. Since `interrupt()` nodes replay upon resume, neither Clarification nor optional Search-Plan Approval makes LLM or job-search calls inside the interrupt node. Clarifications hard-cap at two rounds to prevent infinite prompting.
 
 ## Failure modes
 
-I search selected public Greenhouse boards, so small employers and non-tech sectors
-are underrepresented. A skill may be missing from the excerpt even when the full ad
-requires it. Similar ads may describe separate openings. I exclude estimated salaries,
-keep different currencies separate and withhold a pay recommendation when evidence is weak.
-After two expansions the brief reports any shortfall. Complete source failure stops the
-run. The outlook uses advertising pressure; it cannot tell us how many candidates exist.
+Public ATS panels (109 verified boards across Greenhouse, Ashby, Lever, and SmartRecruiters under `JOBS_PROVIDER=public`, with secondary failures isolated from primary Greenhouse execution) underrepresent small or non-tech employers; curated-panel confidence is therefore capped at `Medium`. Batch extraction discards unparsed rows while flagging partial outputs `provisional`, and estimated or multi-tier pay ranges without a clear local match are omitted from quartiles rather than pooled. Rolling single-writer deploys use a non-blocking advisory lease handoff (`884314108`) to avoid dual-container deadlocks while preventing split-brain state.
 
 ## What I would improve with more time
 
-I would label a small set of roles and locations with a recruiter, measure relevance
-and skill extraction errors, and review the confidence thresholds against those examples.
-I would also test the outlook against real hiring outcomes and add a second licensed
-posting source for locations with thin coverage.
+Next, I would calibrate skill-extraction precision and confidence thresholds against recruiter-annotated hiring briefs, validate the `HiringOutlook` demand pressure rules against historical time-to-fill outcomes, move background execution to a multi-worker transactional job queue (`FOR UPDATE SKIP LOCKED`), and add licensed broad-market aggregators when niche non-tech geographies return sparse public-board volume.
