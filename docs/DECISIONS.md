@@ -2,6 +2,7 @@
 
 |Problem|Options considered|Decision and reason|Trade-off|Revisit when|
 |---|---|---|---|---|
+|Get real ads without a payment card|Search snippets, mock data, employer APIs, keyed aggregator|Greenhouse public GET endpoints return first publication date, stable IDs, pay fields and direct URLs. No scraping or job credentials.|Selected employers skew toward tech, locations are text, coverage varies|Broader licensed feeds are available or recruiter benchmarks show gaps|
 |Explain routing to an interviewer|Agent loop, chain, graph|StateGraph exposes both decisions and replay points|More explicit state|New tools require autonomous multi-step reasoning|
 |Use pay data safely|Ask the model for totals, aggregate in Python|Python owns facts; model selects schema-bound actions, preserving traceability|Less flexible prose|A claim-level verifier can handle richer narrative|
 |Determine search sufficiency|Raw count or classify first|Classify each new batch before routing because unrelated ads inflate coverage|Earlier model cost|A labelled relevance benchmark supports a cheaper prefilter|

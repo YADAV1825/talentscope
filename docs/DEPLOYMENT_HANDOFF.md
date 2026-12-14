@@ -34,21 +34,22 @@ React 19.3.1, Clerk React 6.22.1, TypeScript 7.0.2 and Vite 8.4.3.
    `npm ci`. Run the [test commands](TESTING.md). Start `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000`
    from `backend/` and `npm run dev` from `frontend/`. Check `http://localhost:5173`.
 2. **Providers.** Use `TOKENHARBOUR_API` from [Token Harbor](https://tokenharbor.ai/docs/getting-started/quickstart)
-   and a separate Adzuna application ID and key. On the original workstation `backend/.env`
+   and `JOBS_PROVIDER=greenhouse` (default, no job API key). On the original workstation `backend/.env`
    is an ignored symlink to the shared private workspace `.env`. Never overwrite it.
    Set the same variables in Railway's secret manager; the symlink does not ship.
-   Confirm country coverage, quota, usage rights and attribution with
-   [Adzuna](https://developer.adzuna.com/docs/terms_of_service). Confirm the configured
+   Verify outbound HTTPS connectivity to `boards-api.greenhouse.io` and `tokenharbor.ai`.
+   Check the [Greenhouse API](https://developers.greenhouse.io/job-board.html) and
+   employer coverage before the demo. Confirm the configured
    model accepts `bind_tools` and strict `json_schema` via Chat Completions. An alternative
    compatible endpoint is configurable, not certified. Set provider spend caps.
-3. **Real samples.** Run `uv run python -m app.samples` in `backend/`. It requires a direct
+3. **Real samples.** Both live runs are included. To refresh them, run
+   `uv run python -m app.samples` in `backend/`. It requires a direct
    Bangalore route, a real Texas pause and non-empty evidence. Inspect both `brief.json`,
    `brief.md`, `notes.json` and updated sample READMEs. If rejected, debug the actual
    country, role interpretation or provider error. Never fill in missing evidence manually.
    Check redirects and outputs for sensitive query parameters before publication.
 4. **GitHub.** Check `git status --short`, `git ls-files`, history and secret scanning,
-   including sample artifacts. Commit genuine samples and update the README status and
-   requirements. Publish this repo root publicly. Verify fresh clone setup.
+   including sample artifacts. Publish this repo root publicly. Verify fresh clone setup.
 5. **Reserve origins.** Set up the Vercel project rooted at `frontend` and Railway service
    rooted at `backend`. Obtain stable HTTPS origins before configuring CORS or Clerk.
    Do not use wildcard preview origins. Do not enable public traffic until budgets are set.
@@ -75,7 +76,7 @@ React 19.3.1, Clerk React 6.22.1, TypeScript 7.0.2 and Vite 8.4.3.
     paused run, restart Railway and continue it. Test double submit, owner isolation,
     disallowed origin, exports, history, source URLs, missing salaries, expired sessions
     and quotas. Confirm no data from `tests/ui_server.py` is reachable, and no credentials,
-    prompts or Adzuna request URLs are in logs. Verify the build with a clean browser.
+    prompts or sensitive request URLs are in logs. Verify the build with a clean browser.
 11. **Submit.** Candidate records [the walkthrough](DEMO_SCRIPT.md), checks all links
     signed out, and sends the repo, one-page write-up, demo and optional live URL on time.
 
@@ -123,7 +124,8 @@ Values that must agree between services are **origins**, without a path or trail
 |CLERK_ISSUER|Backend config|Required for `both` or `clerk`, HTTPS issuer|
 |CORS_ORIGINS|Backend config|Production required, JSON array e.g. `["https://your-app.vercel.app"]`; local `["http://localhost:5173"]`|
 |DATABASE_URL|Backend secret|Production required, optional locally, PostgreSQL URI|
-|ADZUNA_APP_ID, ADZUNA_APP_KEY|Backend secrets|Both required for live runs and production|
+|JOBS_PROVIDER|Backend config|`greenhouse` default; leave as is for keyless public boards|
+|ADZUNA_APP_ID, ADZUNA_APP_KEY|Backend secrets|Only for explicit `JOBS_PROVIDER=adzuna`; leave blank for Greenhouse|
 |TOKENHARBOUR_API|Backend secret|Required for Token Harbor. Exact spelling matters; never put it in Vite|
 |LLM_API_KEY|Backend secret|Required only for `openai` or `compatible`|
 |LLM_PROVIDER|Backend config|Set `tokenharbor` on Railway. Automatically selected with `TOKENHARBOUR_API`, otherwise `openai`. Also supports `compatible`|
@@ -158,7 +160,7 @@ rotate tokens; the global cap and provider-side hard limits matter. Consider hos
 rate limits. A last-known-good image must match graph schema and database versions; back up
 first, stop the new instance and restore compatible versions if migration fails.
 
-**Pending:** Docker build (no local Docker), real API coverage and samples, Clerk session,
+**Pending:** Docker build (no local Docker), hosted provider connectivity, Clerk session,
 Supabase session pooling, public repo, Vercel and Railway, final audit and recording.
 Local Postgres and synthetic tests do not establish cloud connectivity.
 

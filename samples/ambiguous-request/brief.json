@@ -1,0 +1,636 @@
+{
+  "role": "Software Engineer",
+  "location": "Austin, Texas",
+  "generated": "2026-12-14T18:59:33.750244Z",
+  "source": "Greenhouse Job Board API · https://developers.greenhouse.io/job-board.html",
+  "summary": {
+    "sentences": [
+      "For Software Engineer in Austin, Texas, the sample contained 5 matching postings and 2 named employers.",
+      "Median annual pay was USD 187,000.00.",
+      "Treat the findings as directional."
+    ]
+  },
+  "insights": [
+    {
+      "text": "5 distinct postings matched the hiring scope.",
+      "confidence": "Medium",
+      "support": 5,
+      "evidence_id": "demand"
+    },
+    {
+      "text": "0 of 5 dated postings appeared in the last seven days.",
+      "confidence": "Low",
+      "support": 0,
+      "evidence_id": "recent"
+    },
+    {
+      "text": "5 of 5 matching ads included non-estimated pay.",
+      "confidence": "Medium",
+      "support": 5,
+      "evidence_id": "disclosure"
+    },
+    {
+      "text": "Median annual pay was USD 187,000.00.",
+      "confidence": "Low",
+      "support": 3,
+      "evidence_id": "median"
+    },
+    {
+      "text": "Apex appeared in 40.0% of matching ads.",
+      "confidence": "Low",
+      "support": 2,
+      "evidence_id": "skill-0"
+    },
+    {
+      "text": "MongoDB advertised 3 matching roles.",
+      "confidence": "Low",
+      "support": 3,
+      "evidence_id": "employer-0"
+    }
+  ],
+  "demand": {
+    "relevant": 5,
+    "recent_7d": 0,
+    "dated": 5,
+    "employer_count": 2,
+    "employers": [
+      {
+        "name": "MongoDB",
+        "count": 3,
+        "percent": 60.0,
+        "evidence_id": "employer-0"
+      },
+      {
+        "name": "Natera",
+        "count": 2,
+        "percent": 40.0,
+        "evidence_id": "employer-1"
+      }
+    ]
+  },
+  "compensation": {
+    "currency": "USD",
+    "period": "annual",
+    "disclosed": 5,
+    "disclosure_pct": 100.0,
+    "eligible": 3,
+    "median": 187000.0,
+    "p25": 187000.0,
+    "p75": 187000.0
+  },
+  "skills": [
+    {
+      "name": "Apex",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-0"
+    },
+    {
+      "name": "Flows",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-1"
+    },
+    {
+      "name": "Lightning Web Components (LWC)",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-2"
+    },
+    {
+      "name": "MuleSoft",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-3"
+    },
+    {
+      "name": "OAuth",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-4"
+    },
+    {
+      "name": "Observability",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-5"
+    },
+    {
+      "name": "REST APIs",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-6"
+    },
+    {
+      "name": "SOQL",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-7"
+    },
+    {
+      "name": "SSO",
+      "count": 2,
+      "percent": 40.0,
+      "evidence_id": "skill-8"
+    },
+    {
+      "name": "Ansible",
+      "count": 1,
+      "percent": 20.0,
+      "evidence_id": "skill-9"
+    }
+  ],
+  "recommendation": {
+    "title": "Software Engineer",
+    "band": null,
+    "skills": [
+      "Apex",
+      "Flows",
+      "Lightning Web Components (LWC)",
+      "MuleSoft",
+      "OAuth"
+    ],
+    "action": "Lead with Apex and Flows. Separate essentials from preferences.",
+    "emphasis": "skills",
+    "fallback": false
+  },
+  "outlook": {
+    "label": "Competitive",
+    "reason": "Evidence is too thin to infer hiring pressure; use a neutral planning assumption.",
+    "provisional": true
+  },
+  "notes": {
+    "request": "Engineer, Texas",
+    "exchanges": [
+      {
+        "question": "Which specific role or specialism should we look for?",
+        "answer": "Software Engineer"
+      },
+      {
+        "question": "Which city in Texas, or should we search statewide?",
+        "answer": "Austin, Texas, USA"
+      }
+    ],
+    "plan": {
+      "titles": [
+        "Software Engineer",
+        "Software Developer",
+        "Software Development Engineer"
+      ],
+      "location": "Austin, Texas",
+      "days": 30,
+      "target": 30
+    },
+    "attempts": [
+      {
+        "query": {
+          "title": "Software Engineer",
+          "location": "Austin, Texas",
+          "country": "us",
+          "days": 30,
+          "radius": 0,
+          "pages": 1
+        },
+        "change": "Initial search",
+        "retrieved": 1,
+        "relevant_total": 1
+      },
+      {
+        "query": {
+          "title": "Software Development Engineer",
+          "location": "Austin, Texas",
+          "country": "us",
+          "days": 60,
+          "radius": 0,
+          "pages": 1
+        },
+        "change": "title: Software Engineer → Software Development Engineer, days: 30 → 60",
+        "retrieved": 2,
+        "relevant_total": 2
+      },
+      {
+        "query": {
+          "title": "Software Developer",
+          "location": "Austin, Texas",
+          "country": "us",
+          "days": 90,
+          "radius": 0,
+          "pages": 1
+        },
+        "change": "title: Software Development Engineer → Software Developer, days: 60 → 90",
+        "retrieved": 5,
+        "relevant_total": 5
+      }
+    ],
+    "raw": 8,
+    "invalid": 0,
+    "duplicates": 3,
+    "irrelevant": 0,
+    "analysed": 5,
+    "unanalysed": 0,
+    "assumptions": [
+      "The sample measures advertised demand, not candidate supply or time to hire.",
+      "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
+      "Boards searched: airbnb, anthropic, cloudflare, databricks, deliveroo, elastic, figma, gitlab, glance, groww, hellofresh, inmobi, intercom, mongodb, monzo, natera, okta, purestorage, rubrik, samsara, smartsheet, stripe, toast, zscaler.",
+      "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+      "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+      "Hourly × 2,080; monthly × 12. No currency conversion.",
+      "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded."
+    ],
+    "warnings": [
+      "Below the target of 30 relevant postings after 3 search attempts.",
+      "The evidence does not support a salary band."
+    ]
+  },
+  "evidence": {
+    "registry": {
+      "demand": {
+        "id": "demand",
+        "metric": "Relevant postings",
+        "value": 5,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699",
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 5,
+        "denominator": 5,
+        "method": "Unique ads accepted by the relevance review."
+      },
+      "dated": {
+        "id": "dated",
+        "metric": "Dated ads",
+        "value": 5,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699",
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 5,
+        "denominator": 5,
+        "method": "Postings with usable publication dates."
+      },
+      "recent": {
+        "id": "recent",
+        "metric": "Recent ads",
+        "value": 0,
+        "posting_ids": [],
+        "sample_size": 0,
+        "denominator": 5,
+        "method": "Published within seven days of analysis."
+      },
+      "employers": {
+        "id": "employers",
+        "metric": "Hiring employers",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699",
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 5,
+        "denominator": 5,
+        "method": "Distinct employer names, ignoring case and repeated spaces. Unnamed employers excluded."
+      },
+      "employer-0": {
+        "id": "employer-0",
+        "metric": "MongoDB",
+        "value": 3,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 3,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "employer-1": {
+        "id": "employer-1",
+        "metric": "Natera",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "disclosure": {
+        "id": "disclosure",
+        "metric": "Pay disclosure (%)",
+        "value": 100.0,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699",
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 5,
+        "denominator": 5,
+        "method": "Valid non-predicted salaries / relevant ads × 100, before currency and period filtering."
+      },
+      "median": {
+        "id": "median",
+        "metric": "Median · USD / year",
+        "value": 187000.0,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 3,
+        "denominator": 5,
+        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.5. No FX conversion."
+      },
+      "p25": {
+        "id": "p25",
+        "metric": "P25 · USD / year",
+        "value": 187000.0,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 3,
+        "denominator": 5,
+        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.25. No FX conversion."
+      },
+      "p75": {
+        "id": "p75",
+        "metric": "P75 · USD / year",
+        "value": 187000.0,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765",
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 3,
+        "denominator": 5,
+        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.75. No FX conversion."
+      },
+      "skill-0": {
+        "id": "skill-0",
+        "metric": "Apex",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-1": {
+        "id": "skill-1",
+        "metric": "Flows",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-2": {
+        "id": "skill-2",
+        "metric": "Lightning Web Components (LWC)",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-3": {
+        "id": "skill-3",
+        "metric": "MuleSoft",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-4": {
+        "id": "skill-4",
+        "metric": "OAuth",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-5": {
+        "id": "skill-5",
+        "metric": "Observability",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:mongodb:8352433",
+          "greenhouse:mongodb:8397699"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-6": {
+        "id": "skill-6",
+        "metric": "REST APIs",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-7": {
+        "id": "skill-7",
+        "metric": "SOQL",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-8": {
+        "id": "skill-8",
+        "metric": "SSO",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:natera:6209752004",
+          "greenhouse:natera:6209754004"
+        ],
+        "sample_size": 2,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-9": {
+        "id": "skill-9",
+        "metric": "Ansible",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:mongodb:8274765"
+        ],
+        "sample_size": 1,
+        "denominator": 5,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      }
+    },
+    "skill_mentions": {
+      "greenhouse:mongodb:8274765": [
+        "Go (Golang)",
+        "Python",
+        "C",
+        "C++",
+        "Rust",
+        "Terraform",
+        "CloudFormation",
+        "Ansible"
+      ],
+      "greenhouse:mongodb:8352433": [
+        "Database Integration",
+        "Observability",
+        "MongoDB",
+        "Ecosystem Integrations"
+      ],
+      "greenhouse:mongodb:8397699": [
+        "Java",
+        "distributed systems",
+        "data modeling",
+        "APIs",
+        "observability",
+        "idempotency",
+        "reconciliation",
+        "auditability"
+      ],
+      "greenhouse:natera:6209752004": [
+        "Apex",
+        "Lightning Web Components (LWC)",
+        "Flows",
+        "SOQL",
+        "REST APIs",
+        "OAuth",
+        "SSO",
+        "MuleSoft"
+      ],
+      "greenhouse:natera:6209754004": [
+        "Apex",
+        "Lightning Web Components (LWC)",
+        "Flows",
+        "SOQL",
+        "REST APIs",
+        "OAuth",
+        "SSO",
+        "MuleSoft"
+      ]
+    },
+    "postings": [
+      {
+        "id": "greenhouse:mongodb:8274765",
+        "source": "Greenhouse",
+        "provider_id": "8274765",
+        "title": "Senior Software Engineer (SRE), Infrastructure Security",
+        "employer": "MongoDB",
+        "location": "Austin; Boston; Chicago; Dallas; Denver; New York City; San Francisco; Seattle; United States; Washington DC",
+        "created": "2026-10-12T14:32:12-04:00",
+        "retrieved": "2026-12-14T19:00:21.948720Z",
+        "url": "https://www.mongodb.com/careers/job/?gh_jid=8274765",
+        "description": "",
+        "salary_min": 126000.0,
+        "salary_max": 248000.0,
+        "period": "annual",
+        "currency": "USD",
+        "estimated": false
+      },
+      {
+        "id": "greenhouse:mongodb:8352433",
+        "source": "Greenhouse",
+        "provider_id": "8352433",
+        "title": "Senior Software Engineer, Database Integration & Observability",
+        "employer": "MongoDB",
+        "location": "Austin; Boston; Chicago; Dallas; New York City; Palo Alto; San Francisco; Seattle; United States",
+        "created": "2026-11-05T14:17:34-05:00",
+        "retrieved": "2026-12-14T19:00:12.085839Z",
+        "url": "https://www.mongodb.com/careers/job/?gh_jid=8352433",
+        "description": "",
+        "salary_min": 126000.0,
+        "salary_max": 248000.0,
+        "period": "annual",
+        "currency": "USD",
+        "estimated": false
+      },
+      {
+        "id": "greenhouse:mongodb:8397699",
+        "source": "Greenhouse",
+        "provider_id": "8397699",
+        "title": "Senior Software Engineer, Cloud Payments",
+        "employer": "MongoDB",
+        "location": "Atlanta; Austin; Boston; Chicago; Dallas; Denver; Los Angeles; New York City; Palo Alto; Princeton; San Francisco; Seattle; United States; Washington DC",
+        "created": "2026-11-18T17:08:42-05:00",
+        "retrieved": "2026-12-14T18:59:52.665919Z",
+        "url": "https://www.mongodb.com/careers/job/?gh_jid=8397699",
+        "description": "",
+        "salary_min": 126000.0,
+        "salary_max": 248000.0,
+        "period": "annual",
+        "currency": "USD",
+        "estimated": false
+      },
+      {
+        "id": "greenhouse:natera:6209752004",
+        "source": "Greenhouse",
+        "provider_id": "6209752004",
+        "title": "Senior Salesforce Software Engineer",
+        "employer": "Natera",
+        "location": "Austin, TX",
+        "created": "2026-09-29T14:24:08-04:00",
+        "retrieved": "2026-12-14T19:00:21.947116Z",
+        "url": "https://job-boards.greenhouse.io/natera/jobs/6209752004",
+        "description": "",
+        "salary_min": 125000.0,
+        "salary_max": 156300.0,
+        "period": "unknown",
+        "currency": "USD",
+        "estimated": false
+      },
+      {
+        "id": "greenhouse:natera:6209754004",
+        "source": "Greenhouse",
+        "provider_id": "6209754004",
+        "title": "Salesforce Software Engineer",
+        "employer": "Natera",
+        "location": "Austin, TX",
+        "created": "2026-09-29T14:18:51-04:00",
+        "retrieved": "2026-12-14T19:00:21.945102Z",
+        "url": "https://job-boards.greenhouse.io/natera/jobs/6209754004",
+        "description": "",
+        "salary_min": 105700.0,
+        "salary_max": 132100.0,
+        "period": "unknown",
+        "currency": "USD",
+        "estimated": false
+      }
+    ]
+  }
+}

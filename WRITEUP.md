@@ -17,7 +17,8 @@ There is also an optional plan review. A stale answer cannot approve a later ste
 
 ## Failure modes
 
-Adzuna returns snippets. A skill may be missing from the text even when the full ad
+I search selected public Greenhouse boards, so small employers and non-tech sectors
+are underrepresented. A skill may be missing from the excerpt even when the full ad
 requires it. Similar ads may describe separate openings. I exclude estimated salaries,
 keep different currencies separate and withhold a pay recommendation when evidence is weak.
 After two expansions the brief reports any shortfall. Complete source failure stops the

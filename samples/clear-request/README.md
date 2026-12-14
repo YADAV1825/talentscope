@@ -1,4 +1,3 @@
 # Data Analyst, Bangalore
 
-Live generation pending provider credentials. From `backend/`, run `uv run python -m app.samples`.
-This should produce a real brief with no clarification.
+Generated 2026-12-14T18:58:29.071629+00:00. See notes.json for the actual questions and answers.

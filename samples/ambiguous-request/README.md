@@ -1,4 +1,3 @@
 # Engineer, Texas
 
-Live generation pending provider credentials. From `backend/`, run `uv run python -m app.samples`.
-The script requires a real pause, answers with Software Engineer in Austin and records the exchange.
+Generated 2026-12-14T18:59:33.750244+00:00. See notes.json for the actual questions and answers.

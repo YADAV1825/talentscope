@@ -1,6 +1,6 @@
 # Record a 2:40 walkthrough
 
-Before recording, configure the real keys, verify `/api/ready`, run both samples and open
+Before recording, configure the model key, verify `/api/ready`, review both samples and open
 the listed files at the indicated symbols. Keep the editor large enough to read. Close
 terminals showing secrets. Use the genuine completed clear report as a second tab in case
 the provider is slow. Say when you switch to a previous run.
@@ -27,7 +27,7 @@ The pause node runs again, so it doesn't make paid calls.”
 **1:10–1:35 · `backend/app/agent/model.py` → `decide`; `backend/app/tools.py` → `make_tool`**
 
 “The model chooses a title through a bound search tool. I validate it against the plan
-before invoking Adzuna. There are at most two expansions. Retrying a timeout is a separate
+before querying public Greenhouse boards. There are at most two expansions. Retrying a timeout is a separate
 operation, not another expansion.”
 
 **1:35–2:00 · `backend/app/agent/routing.py` → `dispatch`, `coverage`; `backend/app/metrics.py` → `calculate`**

@@ -158,8 +158,20 @@ prompts to explain the code in your own words. Trace one run in [the diagram](GR
 53. **What does readiness prove?** `main.py:ready` checks provider configuration and the
     database connection. A real search is still needed to verify billing, API rights and model access.
 54. **Which tests actually use external services?** `tests/test_live.py` requires explicit
-    paid opt-in. `test_protocol.py` exercises actual SDK parsing with mocked HTTP. `test_restart`
+    live opt-in. `test_protocol.py` exercises actual SDK parsing with mocked HTTP. `test_restart`
     uses real PostgreSQL with mocked providers. The web journeys use the fixture server.
 55. **What should you improve first?** Measure false matches, missed skills and duplicate
     errors on recruiter-labelled ads before tuning prompts or thresholds. Compare outlook
     against actual outcomes before describing it as predictive.
+56. **Why Greenhouse instead of a web search?** The public Job Board API supplies
+    first-publication timestamps, direct URLs, stable IDs and sometimes structured pay.
+    `greenhouse.BOARDS` limits coverage to a disclosed employer panel. Search snippets
+    would make duplicate detection, salary comparisons and date validation less reliable.
+57. **What does the model actually search?** It selects an approved title. `Greenhouse.search`
+    filters public indexes by that title and earlier choices, location labels and time.
+    `pages` caps selected details in groups of 50. The tool can reuse a 15-minute cache;
+    broadening changes the filter and fetches any missing details, not the employer list.
+58. **How do you handle a panel's bias?** Read the board list in the run notes. Confidence
+    is capped at Medium. A small sample might reflect employer selection rather than
+    weak demand. Only single structured ranges are used; ambiguous periods do not enter
+    quartiles. Verify pay geography before using an ad with several cities.

@@ -1,0 +1,510 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "generated": "2026-12-14T18:58:29.071629Z",
+  "source": "Greenhouse Job Board API · https://developers.greenhouse.io/job-board.html",
+  "summary": {
+    "sentences": [
+      "For Data Analyst in Bangalore, the sample contained 2 matching postings and 2 named employers.",
+      "No comparable annual pay was available.",
+      "Treat the findings as directional."
+    ]
+  },
+  "insights": [
+    {
+      "text": "2 distinct postings matched the hiring scope.",
+      "confidence": "Low",
+      "support": 2,
+      "evidence_id": "demand"
+    },
+    {
+      "text": "0 of 2 dated postings appeared in the last seven days.",
+      "confidence": "Low",
+      "support": 0,
+      "evidence_id": "recent"
+    },
+    {
+      "text": "0 of 2 matching ads included non-estimated pay.",
+      "confidence": "Low",
+      "support": 0,
+      "evidence_id": "disclosure"
+    },
+    {
+      "text": "No comparable annual pay was available.",
+      "confidence": "Low",
+      "support": 0,
+      "evidence_id": "median"
+    },
+    {
+      "text": "accounting appeared in 50.0% of matching ads.",
+      "confidence": "Low",
+      "support": 1,
+      "evidence_id": "skill-0"
+    },
+    {
+      "text": "Everpure advertised 1 matching role.",
+      "confidence": "Low",
+      "support": 1,
+      "evidence_id": "employer-0"
+    }
+  ],
+  "demand": {
+    "relevant": 2,
+    "recent_7d": 0,
+    "dated": 2,
+    "employer_count": 2,
+    "employers": [
+      {
+        "name": "Everpure",
+        "count": 1,
+        "percent": 50.0,
+        "evidence_id": "employer-0"
+      },
+      {
+        "name": "Stripe",
+        "count": 1,
+        "percent": 50.0,
+        "evidence_id": "employer-1"
+      }
+    ]
+  },
+  "compensation": {
+    "currency": "INR",
+    "period": "annual",
+    "disclosed": 0,
+    "disclosure_pct": 0.0,
+    "eligible": 0,
+    "median": null,
+    "p25": null,
+    "p75": null
+  },
+  "skills": [
+    {
+      "name": "accounting",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-0"
+    },
+    {
+      "name": "AI",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-1"
+    },
+    {
+      "name": "AI/GenAI tools",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-2"
+    },
+    {
+      "name": "BvA (variance analysis)",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-3"
+    },
+    {
+      "name": "data profiling",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-4"
+    },
+    {
+      "name": "data quality rule development",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-5"
+    },
+    {
+      "name": "documentation",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-6"
+    },
+    {
+      "name": "financial analysis",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-7"
+    },
+    {
+      "name": "financial forecasting",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-8"
+    },
+    {
+      "name": "issue investigation",
+      "count": 1,
+      "percent": 50.0,
+      "evidence_id": "skill-9"
+    }
+  ],
+  "recommendation": {
+    "title": "Data Analyst",
+    "band": null,
+    "skills": [
+      "accounting",
+      "AI",
+      "AI/GenAI tools",
+      "BvA (variance analysis)",
+      "data profiling"
+    ],
+    "action": "Lead with accounting and AI. Separate essentials from preferences.",
+    "emphasis": "skills",
+    "fallback": false
+  },
+  "outlook": {
+    "label": "Competitive",
+    "reason": "Evidence is too thin to infer hiring pressure; use a neutral planning assumption.",
+    "provisional": true
+  },
+  "notes": {
+    "request": "Data Analyst, Bangalore",
+    "exchanges": [],
+    "plan": {
+      "titles": [
+        "Data Analyst",
+        "Analytics Analyst",
+        "Data Insights Analyst"
+      ],
+      "location": "Bangalore",
+      "days": 30,
+      "target": 30
+    },
+    "attempts": [
+      {
+        "query": {
+          "title": "Data Analyst",
+          "location": "Bangalore",
+          "country": "in",
+          "days": 30,
+          "radius": 0,
+          "pages": 1
+        },
+        "change": "Initial search",
+        "retrieved": 0,
+        "relevant_total": 0
+      },
+      {
+        "query": {
+          "title": "Analytics Analyst",
+          "location": "Bangalore",
+          "country": "in",
+          "days": 60,
+          "radius": 0,
+          "pages": 1
+        },
+        "change": "title: Data Analyst → Analytics Analyst, days: 30 → 60",
+        "retrieved": 1,
+        "relevant_total": 1
+      },
+      {
+        "query": {
+          "title": "Data Insights Analyst",
+          "location": "Bangalore",
+          "country": "in",
+          "days": 90,
+          "radius": 0,
+          "pages": 1
+        },
+        "change": "title: Analytics Analyst → Data Insights Analyst, days: 60 → 90",
+        "retrieved": 2,
+        "relevant_total": 2
+      }
+    ],
+    "raw": 3,
+    "invalid": 0,
+    "duplicates": 1,
+    "irrelevant": 0,
+    "analysed": 2,
+    "unanalysed": 0,
+    "assumptions": [
+      "The sample measures advertised demand, not candidate supply or time to hire.",
+      "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
+      "Boards searched: airbnb, anthropic, cloudflare, databricks, deliveroo, elastic, figma, gitlab, glance, groww, hellofresh, inmobi, intercom, mongodb, monzo, natera, okta, purestorage, rubrik, samsara, smartsheet, stripe, toast, zscaler.",
+      "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+      "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+      "Hourly × 2,080; monthly × 12. No currency conversion.",
+      "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded."
+    ],
+    "warnings": [
+      "Below the target of 30 relevant postings after 3 search attempts.",
+      "The evidence does not support a salary band."
+    ]
+  },
+  "evidence": {
+    "registry": {
+      "demand": {
+        "id": "demand",
+        "metric": "Relevant postings",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868",
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 2,
+        "denominator": 2,
+        "method": "Unique ads accepted by the relevance review."
+      },
+      "dated": {
+        "id": "dated",
+        "metric": "Dated ads",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868",
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 2,
+        "denominator": 2,
+        "method": "Postings with usable publication dates."
+      },
+      "recent": {
+        "id": "recent",
+        "metric": "Recent ads",
+        "value": 0,
+        "posting_ids": [],
+        "sample_size": 0,
+        "denominator": 2,
+        "method": "Published within seven days of analysis."
+      },
+      "employers": {
+        "id": "employers",
+        "metric": "Hiring employers",
+        "value": 2,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868",
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 2,
+        "denominator": 2,
+        "method": "Distinct employer names, ignoring case and repeated spaces. Unnamed employers excluded."
+      },
+      "employer-0": {
+        "id": "employer-0",
+        "metric": "Everpure",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "employer-1": {
+        "id": "employer-1",
+        "metric": "Stripe",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "disclosure": {
+        "id": "disclosure",
+        "metric": "Pay disclosure (%)",
+        "value": 0.0,
+        "posting_ids": [],
+        "sample_size": 0,
+        "denominator": 2,
+        "method": "Valid non-predicted salaries / relevant ads × 100, before currency and period filtering."
+      },
+      "median": {
+        "id": "median",
+        "metric": "Median · INR / year",
+        "value": null,
+        "posting_ids": [],
+        "sample_size": 0,
+        "denominator": 2,
+        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.5. No FX conversion."
+      },
+      "p25": {
+        "id": "p25",
+        "metric": "P25 · INR / year",
+        "value": null,
+        "posting_ids": [],
+        "sample_size": 0,
+        "denominator": 2,
+        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.25. No FX conversion."
+      },
+      "p75": {
+        "id": "p75",
+        "metric": "P75 · INR / year",
+        "value": null,
+        "posting_ids": [],
+        "sample_size": 0,
+        "denominator": 2,
+        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.75. No FX conversion."
+      },
+      "skill-0": {
+        "id": "skill-0",
+        "metric": "accounting",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-1": {
+        "id": "skill-1",
+        "metric": "AI",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-2": {
+        "id": "skill-2",
+        "metric": "AI/GenAI tools",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-3": {
+        "id": "skill-3",
+        "metric": "BvA (variance analysis)",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-4": {
+        "id": "skill-4",
+        "metric": "data profiling",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-5": {
+        "id": "skill-5",
+        "metric": "data quality rule development",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-6": {
+        "id": "skill-6",
+        "metric": "documentation",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-7": {
+        "id": "skill-7",
+        "metric": "financial analysis",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-8": {
+        "id": "skill-8",
+        "metric": "financial forecasting",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:stripe:8364868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      },
+      "skill-9": {
+        "id": "skill-9",
+        "metric": "issue investigation",
+        "value": 1,
+        "posting_ids": [
+          "greenhouse:purestorage:8212868"
+        ],
+        "sample_size": 1,
+        "denominator": 2,
+        "method": "Distinct matching ads. Share = count / relevant sample × 100."
+      }
+    },
+    "skill_mentions": {
+      "greenhouse:purestorage:8212868": [
+        "AI/GenAI tools",
+        "data profiling",
+        "data quality rule development",
+        "documentation",
+        "issue investigation",
+        "root-cause analysis",
+        "source-to-target analysis",
+        "reconciliation"
+      ],
+      "greenhouse:stripe:8364868": [
+        "month end close processes",
+        "accounting",
+        "opex management",
+        "financial analysis",
+        "financial forecasting",
+        "BvA (variance analysis)",
+        "AI"
+      ]
+    },
+    "postings": [
+      {
+        "id": "greenhouse:purestorage:8212868",
+        "source": "Greenhouse",
+        "provider_id": "8212868",
+        "title": "Senior MDM Product Data Analyst (Bangalore, in-person)",
+        "employer": "Everpure",
+        "location": "Bangalore, India",
+        "created": "2026-09-25T08:19:37-04:00",
+        "retrieved": "2026-12-14T18:59:03.806415Z",
+        "url": "https://job-boards.greenhouse.io/purestorage/jobs/8212868",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      },
+      {
+        "id": "greenhouse:stripe:8364868",
+        "source": "Greenhouse",
+        "provider_id": "8364868",
+        "title": "Finance and Strategy Data Analyst",
+        "employer": "Stripe",
+        "location": "Bengaluru",
+        "created": "2026-11-11T07:40:40-05:00",
+        "retrieved": "2026-12-14T18:58:43.871984Z",
+        "url": "https://stripe.com/jobs/search?gh_jid=8364868",
+        "description": "",
+        "salary_min": null,
+        "salary_max": null,
+        "period": "unknown",
+        "currency": "",
+        "estimated": null
+      }
+    ]
+  }
+}

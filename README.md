@@ -4,9 +4,11 @@ AI talent market intelligence for a hiring conversation. Enter a role and locati
 any ambiguity, then inspect a sample of matching job ads. The brief reports advertised demand,
 pay and skills. A hiring manager can open any finding to see the supporting postings.
 
-**Live data is required for an actual analysis.** There is no sample-data switch in the
-application. The two submission samples are pending API credentials. Offline tests use
-explicit fixtures under `backend/tests/`.
+**No jobs API key or credit card is needed for Greenhouse.** The default search uses
+the [public Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html).
+See the real [Bangalore](samples/clear-request/brief.md) and
+[Texas → Austin](samples/ambiguous-request/brief.md) runs. Offline fixtures live only in
+`backend/tests/`.
 
 ## Run locally
 
@@ -18,8 +20,7 @@ uv sync --frozen
 cp -n .env.example .env
 ```
 
-Edit `backend/.env` (or its private symlink target). Set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`
-from [Adzuna](https://developer.adzuna.com/signup) for job listings. Set `TOKENHARBOUR_API`
+Edit `backend/.env` (or its private symlink target). Set only `TOKENHARBOUR_API`
 from [Token Harbor](https://tokenharbor.ai/docs/getting-started/quickstart) for the model.
 The supplied template uses `deepseek-v4.1-flash:free` via `https://tokenharbor.ai/v1`.
 The gateway key alone selects those defaults if provider and model are unset.
@@ -46,7 +47,7 @@ The interactive contract is at http://127.0.0.1:8000/docs.
 1. Try `Data Analyst, Bangalore`. Enter submits; Shift+Enter inserts a line break.
 2. Try `Engineer, Texas`. Answer `Software Engineer` and `Austin`. Reload during the pause
    to demonstrate that the answers continue the same run.
-3. Try `Senior product designer in London, hybrid`. Enable **Review plan** to edit titles,
+3. Try `Product Designer in London, UK`. Enable **Review plan** to edit titles,
    location within the selected country, days or sample target. Currency preferences persist
    per identity; a currency in the request overrides the preference for one run.
 4. Click a skill or pay metric to inspect its evidence. Export JSON for audit, Markdown for
@@ -60,7 +61,14 @@ continues on the same checkpoint thread. The model selects a search through a La
 tool; Python enforces the plan and caps. New unique ads fan out through `Send` for isolated
 structured extraction. Coverage routes back at most twice. Python computes the evidence,
 the model chooses grounded editorial priorities, and Pydantic validates the brief.
-Markdown and the UI use that same result. Data source: [The Adzuna API](https://www.adzuna.co.uk/).
+Markdown and the UI use that same result.
+
+**Coverage.** Enter any job title. The tool checks the published listings of 24 employers,
+filters by first publication date, place labels and selected title terms, then requests
+matching job details including structured pay ranges. The [board list](backend/app/greenhouse.py)
+is technology-heavy. Open the run notes to see which boards responded, or click a finding
+for source links. No hits means no matching data in that sample. For a larger licensed
+search, `JOBS_PROVIDER=adzuna` remains an optional alternative requiring its own credentials.
 
 **Reading the numbers.** Each matching posting counts once. Recent means within seven days.
 Disclosure excludes predicted and unverified pay. Each eligible ad contributes one annual
@@ -71,12 +79,12 @@ quality overrides. Coverage depends on the claim. See [methodology](docs/ARCHITE
 
 **Limitations.** Search results are a ranked sample, not a vacancy census. Snippets can
 omit skills or pay; text classification and deduplication can be wrong. Outlook is a
-demand heuristic, not a measurement of candidate supply. Unlabelled salary periods are
-assumed annual. Only Adzuna-supported countries work. A failed source or wholly failed
+demand heuristic, not a measurement of candidate supply. Greenhouse confidence is capped
+at Medium; multi-tier ranges and ambiguous pay periods cannot support a pay band.
+Location matching is textual. A complete outage or wholly failed
 extraction stops the run; partial results have explicit caveats. Local memory disappears
 on restart. PostgreSQL preserves pauses and reports; interrupted work may need a new run.
-The deployment supports one API process. Review Adzuna's [use and attribution terms](https://developer.adzuna.com/docs/terms_of_service)
-before publishing or extending the evaluation to commercial use.
+The deployment supports one API process.
 
 ## Verification and samples
 

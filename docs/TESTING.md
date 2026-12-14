@@ -20,7 +20,9 @@ psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f ../database/migrations/001_runs.
 uv run pytest -q tests/test_api.py::test_restart
 ```
 
-`test_graph.py` executes the actual LangGraph with a controlled analyst and Adzuna HTTP
+`test_greenhouse.py` exercises the default source through the graph with HTTP fixtures:
+place aliases, time windows, retained titles, cache reuse, pay units, source attribution,
+partial boards and complete failure. `test_graph.py` executes LangGraph with a controlled analyst and Adzuna HTTP
 transport. It covers both pauses, vague replies, separate owners' memory, 0, 1, 10, 199,
 200, 201 and 500 ads, partial batches, sparse disclosure and altered evidence. `test_api.py`
 uses FastAPI TestClient, local RSA signatures and substituted verification keys, including
@@ -56,7 +58,7 @@ title edits fit, salary points match range labels, source drawer closes with Esc
 data shows no invented range, both themes are readable and guest navigation works.
 Check Enter, Shift+Enter, focus indicators, reduced motion and long names manually.
 
-## Live (paid)
+## Live (uses model quota)
 
 After setting provider credentials, from `backend/`:
 
@@ -74,12 +76,14 @@ the web app. Missing or thin coverage must be disclosed, never replaced by fixtu
 ## Local verification record
 
 Python 3.12.14, PostgreSQL 18.7, Node 24.18.0, npm 11.16.0. With disposable PostgreSQL:
-**29 passed, 1 skipped** (live jobs test); **4 Playwright journeys passed** with synthetic
+**33 passed, 1 skipped** (opt-in live test); **4 Playwright journeys passed** with synthetic
 providers. Frontend type check, build, Biome, Ruff and application startup exercised.
 Browser MCP checked the unconfigured state and the fixture workflow after reconnecting.
 Two visual passes included corrections to narrow title editing, short-screen spacing,
-dark error contrast and singular wording. A follow-up live Token Harbor check verified
-`deepseek-v4.1-flash:free` for structured intake, generating a bound tool call, and
-structured extraction and synthesis on isolated test inputs. No Adzuna results were
-used in that check. Adzuna credentials, a real Clerk session, Docker runtime,
+dark error contrast and singular wording. The separate `app.samples` command used live
+Token Harbor `deepseek-v4.1-flash:free` and public Greenhouse boards to produce both
+reports under `samples/`. All seven included posting IDs were checked against fresh
+detail responses. The Austin median matched the three eligible annual midpoints. Browser MCP
+also verified Product Designer in London with a live Deliveroo ad in the evidence drawer.
+Optional live Adzuna, a real Clerk session, Docker runtime,
 Supabase pooler and public host verification remain external checks.

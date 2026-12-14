@@ -22,6 +22,7 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
 |owner, request, review_plan|Runner.start|intake preference namespace, intent, dispatch, notes, approval edge; owner is hashed|
 |currency|start, intake, plan|explicit request > chosen or stored preference > country; metrics filter|
 |started|intake|UTC anchor for recency and report date|
+|provider, boards, interrupted|intake and execution|tool configuration, successful board tokens and incomplete fetch flag; used for policy, coverage and attribution|
 |exchanges, rounds|intake, clarify_user|reassessment and notes; two pauses maximum|
 |intent|assess_clarity|clarity, planning, policy and extraction; role, place, country, seniority, mode, date ceiling, flexibility, questions and variants|
 |plan|generate_search_plan, approval|policy, dispatch and report; bounded, unique titles|
@@ -43,8 +44,9 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
 2. The default plan uses 30 days and targets 30 matches. Explicit days replace that window.
    Approval fixes a ceiling; edited locations remain in the original country. Location edits
    are syntactically checked, not independently geocoded. The model chooses one allowed
-   title per search. When possible, favour unused synonyms, widen to 60/90 days, and only
-   with location flexibility expand the default 10 km to 25/50 km. Country never changes.
+   title per search. When possible, favour unused synonyms and widen to 60/90 days.
+   Greenhouse uses place labels (radius 0). Only the optional Adzuna adapter supports
+   distance, expanding 10 km to 25/50 km only with location flexibility. Country never changes.
    A variant is an alternate retrieval query, not proof of a wider result set.
 3. At most three distinct logical searches. One call can read up to ten pages of 50.
    A final partial page may be overfetched; at most 500 raw rows enter processing.
@@ -55,7 +57,7 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
 4. Dedup uses ID, URL (strip query for path-identified ad redirects), or equal folded
    employer/title/location plus ≥80-character snippets with SequenceMatcher ratio ≥0.96.
    First observation wins. No employer guessing. Exact repeats from later queries are free
-   of additional model work. The API enforces date and radius arguments; the LLM judges
+   of additional model work. The search adapter enforces the date window; the LLM judges
    location and job fit from returned text, not independent coordinates.
 5. `Send` groups up to 20 jobs or about 18,000 serialized UTF-8 bytes, whichever comes first.
    Bytes upper-bound byte-level BPE content tokens, not chat framing, schema or output.
@@ -72,6 +74,27 @@ it in state. `Record` holds ownership, idempotency, status, safe error and publi
    retry then a deterministic editorial fallback. Intake and tool failure cannot safely use
    that fallback. Validation rebuilds the report from the observations and selected choices,
    comparing facts, wording, recommendations and evidence before rendering Markdown.
+
+## Public board sampling
+
+The default `JOBS_PROVIDER=greenhouse` needs no job credentials. `app/greenhouse.py`
+lists 24 board tokens. Each points to a published job index, not a role. Greenhouse
+has no cross-company search endpoint. `search_jobs` retrieves the indexes, caches them
+for 15 minutes in process, filters by `first_published`, deadline, place and whole title
+tokens, then requests `pay_transparency=true` details for the newest `pages × 50` candidates.
+The raw count is these returned details, not all index entries. The tool also searches
+previously chosen titles within the wider window. Cached details keep their retrieval times.
+There are at most four concurrent board requests. A missing board is disclosed and other
+boards can still support expansion. An all-board outage fails. A partial detail fetch stops
+expansion with a warning. A successfully queried panel can genuinely return zero matches.
+
+Location aliases include Bangalore/Bengaluru. Statewide Texas searches include the state
+label and several major cities. Country labels are checked where present; missing qualifiers,
+homonyms, remote eligibility and unlisted suburbs can lead to errors. Seniority words are
+stripped only during candidate retrieval. The model sees the original title and constraints.
+Descriptions are excerpts, preferring qualifications over company introductions. The panel
+skews toward tech, so confidence is at most Medium and outlook is provisional even if the
+requested target is reached. Do not infer a vacancy census from these counts.
 
 ## How to audit a number
 
@@ -95,7 +118,9 @@ analysed = irrelevant + relevant
 - **Pay:** known non-predicted, positive, ordered bounds count as disclosed even if not
   comparable. A lone bound is a point; two bounds give a midpoint. Exclude unknown periods
   and other currencies for pay statistics. Annual factors are 1, 12 and 40 × 52 for annual,
-  monthly and hourly. Unlabelled Adzuna amounts are assumed annual and local; its schema
+  monthly and hourly. Greenhouse uses a single structured pay range, dividing cents by 100.
+  Multiple tiers are omitted. Hourly and monthly labels take precedence over annual or
+  base salary labels. Other periods are unknown. Unlabelled Adzuna amounts are assumed annual and local; its schema
   confirms local currency, not a universal period guarantee. No inferred pay from snippets.
   Sort individual annual observations and interpolate between adjacent values at `(n−1)p`
   for p = .25, .50, .75. Round results to cents. A singleton has equal quartiles.
@@ -123,5 +148,6 @@ analysed = irrelevant + relevant
 [ChatOpenAI](https://docs.langchain.com/oss/python/integrations/chat/openai) ·
 [Token Harbor gateway](https://tokenharbor.ai/docs/getting-started/quickstart) ·
 [Pydantic models](https://docs.pydantic.dev/latest/concepts/models/) ·
+[Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html) ·
 [Adzuna search](https://developer.adzuna.com/docs/search) and [OpenAPI](https://developer.adzuna.com/swagger/spec/test2.json).
 Authentication and hosting references are in [the handoff](DEPLOYMENT_HANDOFF.md).
