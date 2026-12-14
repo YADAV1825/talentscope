@@ -1,0 +1,293 @@
+"""Compose a structured brief from reviewed creative choices and deterministic facts."""
+
+import re
+
+from app.agent.state import State
+from app.metrics import calculate
+from app.schemas import (
+    Confidence,
+    Evidence,
+    HiringOutlook,
+    Insight,
+    MarketBrief,
+    Recommendation,
+    RunNotes,
+    Summary,
+    Synthesis,
+)
+from app.tools import RunError
+
+
+def confidence(count: int, coverage: float, incomplete: bool):
+    """Heuristic evidence grades, not statistical confidence intervals."""
+    if count < 5 or coverage < 0.2:
+        return Confidence.low
+    if count >= 25 and coverage >= 0.5 and not incomplete:
+        return Confidence.high
+    return Confidence.medium
+
+
+def outlook(demand, limited):
+    """Demand pressure only. Sparse samples are not evidence of abundant talent."""
+    if demand.relevant >= 50 and demand.employer_count >= 15 and demand.recent_7d >= 25:
+        label, reason = (
+            "Hard to fill",
+            "Many distinct employers advertised recently; budget for stronger competition.",
+        )
+    elif (
+        demand.relevant >= 10
+        and demand.employer_count in range(1, 5)
+        and demand.dated >= 10
+        and demand.recent_7d / demand.dated < 0.25
+    ):
+        label, reason = (
+            "Favourable",
+            "Few named employers and little recent activity suggest lower advertising pressure.",
+        )
+    elif demand.relevant < 10 or not demand.employer_count:
+        label, reason = (
+            "Competitive",
+            "Evidence is too thin to infer hiring pressure; use a neutral planning assumption.",
+        )
+    else:
+        label, reason = (
+            "Competitive",
+            "The sample shows active hiring without a clear extreme in demand.",
+        )
+    return HiringOutlook(
+        label=label,
+        reason=reason,
+        provisional=limited
+        or demand.relevant < 10
+        or demand.dated < 10
+        or not demand.employer_count,
+    )
+
+
+def build_brief(s: State, model) -> MarketBrief:
+    m = s["metrics"]
+    d, c = m.demand, m.compensation
+    n = d.relevant
+    raw = sum(a.retrieved for a in s["attempts"])
+    failed = len(s["jobs"]) - len(s["rows"])
+    warnings = list(s["warnings"])
+    if n < s["plan"].target:
+        warnings.append(
+            f"Below the target of {s['plan'].target} relevant postings after {len(s['attempts'])} search attempts."
+        )
+    if failed:
+        warnings.append(f"{failed} postings could not be analysed and are excluded.")
+    if s["invalid"]:
+        warnings.append("Malformed provider rows were excluded.")
+    limited = bool(warnings)
+    demand_grade = confidence(n, n / max(1, len(s["jobs"])), limited)
+    pay_grade = confidence(c.eligible, c.eligible / max(1, n), limited)
+    band = None if pay_grade == Confidence.low else (c.p25, c.p75)
+    if not band:
+        warnings.append("Too few comparable disclosures to recommend a salary band.")
+    insights = []
+
+    def insight(key, text, grade):
+        insights.append(
+            Insight(
+                text=text, confidence=grade, support=m.registry[key].sample_size, evidence_id=key
+            )
+        )
+
+    insight("demand", f"{n} distinct postings matched the hiring scope.", demand_grade)
+    insight(
+        "recent",
+        f"{d.recent_7d} of {d.dated} dated postings appeared in the last seven days.",
+        confidence(d.recent_7d, d.dated / max(1, n), limited),
+    )
+    insight(
+        "disclosure",
+        f"{c.disclosed} of {n} matching ads included non-estimated pay.",
+        confidence(c.disclosed, c.disclosed / max(1, n), limited),
+    )
+    insight(
+        "median",
+        f"Median annual pay was {c.currency} {c.median:,.2f}."
+        if c.median is not None
+        else "No comparable annual pay was available.",
+        pay_grade,
+    )
+    if m.skills:
+        top = m.skills[0]
+        insight(
+            top.evidence_id,
+            f"{top.name} appeared in {top.percent}% of matching ads.",
+            confidence(top.count, top.percent / 100, limited),
+        )
+    if d.employers:
+        top = d.employers[0]
+        insight(
+            top.evidence_id,
+            f"{top.name} advertised {top.count} matching roles.",
+            confidence(top.count, 1, limited),
+        )
+
+    titles = s["plan"].titles
+    skills = [v.name for v in m.skills[:5]]
+
+    def verify(choice):
+        # Never allow a hallucinated title, missing top skill, or unsupported action.
+        if choice.title not in titles or sorted(choice.lead_skills) != sorted(skills):
+            raise ValueError("Unsupported recommendation")
+        if (choice.emphasis == "pay" and not band) or (choice.emphasis == "skills" and not skills):
+            raise ValueError("Missing support")
+        return choice
+
+    try:
+        choice = model.synthesize(
+            {
+                "titles": titles,
+                "skills": skills,
+                "band": band,
+                "findings": [x.text for x in insights],
+            },
+            verify,
+        )
+    except RunError:
+        choice = Synthesis(
+            title=titles[0], lead_skills=skills, emphasis="skills" if skills else "scope"
+        )
+        warnings.append(
+            "Editorial review unavailable. Recommendations follow the approved title and observed rankings."
+        )
+    action = {
+        "skills": "Lead with the most requested skills and separate essentials from preferences.",
+        "pay": "Publish a clear range and explain what moves an offer toward the upper end.",
+        "scope": "Confirm the seniority and work arrangement before advertising.",
+    }[choice.emphasis]
+    assumptions = [
+        "The sample measures advertised demand, not candidate supply or time to hire.",
+        "Adzuna provides snippets; omitted skills and pay may exist in the full advertisement.",
+        "Unlabelled Adzuna ranges are assumed annual in local currency. Hourly × 2,080; monthly × 12. No currency conversion.",
+        "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded.",
+    ]
+    notes = RunNotes(
+        request=s["request"],
+        exchanges=s["exchanges"],
+        plan=s["plan"],
+        attempts=s["attempts"],
+        raw=raw,
+        invalid=s["invalid"],
+        duplicates=raw - len(s["jobs"]) - s["invalid"],
+        irrelevant=len(s["rows"]) - n,
+        analysed=len(s["rows"]),
+        unanalysed=failed,
+        assumptions=assumptions,
+        warnings=warnings,
+    )
+    return MarketBrief(
+        role=titles[0],
+        location=s["plan"].location,
+        generated=s["started"],
+        source="The Adzuna API · https://www.adzuna.co.uk/",
+        summary=Summary(
+            sentences=[
+                f"The search found {n} matching postings from {d.employer_count} named employers in the retrieved sample.",
+                insights[3].text,
+                action,
+            ]
+        ),
+        insights=insights,
+        demand=d,
+        compensation=c,
+        skills=m.skills,
+        recommendation=Recommendation(
+            title=choice.title, skills=choice.lead_skills, band=band, action=action
+        ),
+        outlook=outlook(d, limited or demand_grade == Confidence.low),
+        notes=notes,
+        evidence=Evidence(
+            registry=m.registry,
+            postings=[
+                s["jobs"][k].model_copy(
+                    update={
+                        "description": "",
+                        "estimated": s["jobs"][k].estimated,
+                        **(
+                            {"salary_min": None, "salary_max": None}
+                            if s["jobs"][k].estimated is not False
+                            else {}
+                        ),
+                    }
+                )
+                for k in m.registry["demand"].posting_ids
+            ],
+        ),
+    )
+
+
+def validate_evidence(brief: MarketBrief, state: State):
+    """Recompute from originals, not a second copy of the model's assertions."""
+    m = calculate(state)
+    if (
+        brief.demand != m.demand
+        or brief.compensation != m.compensation
+        or brief.skills != m.skills
+        or brief.evidence.registry != m.registry
+        or [p.id for p in brief.evidence.postings] != m.registry["demand"].posting_ids
+        or any(
+            x.evidence_id not in m.registry or x.support != m.registry[x.evidence_id].sample_size
+            for x in brief.insights
+        )
+    ):
+        raise RunError("The report failed its evidence check.")
+
+
+def markdown(b: MarketBrief) -> str:
+    """One renderer for downloads and samples. Avoid active links from untrusted ad text."""
+
+    def esc(text):
+        return re.sub(r"([\\`*_[\]<>#|])", r"\\\1", " ".join(text.split()))
+
+    c, r, o, n = b.compensation, b.recommendation, b.outlook, b.notes
+    lines = [
+        f"# {esc(b.role)} · {esc(b.location)}",
+        f"{b.generated.date()} · [The Adzuna API](https://www.adzuna.co.uk/)",
+        " ".join(b.summary.sentences),
+        f"**{o.label}**{' (provisional)' if o.provisional else ''}: {o.reason}",
+        "## Findings",
+    ]
+    lines.extend(
+        f"- {esc(i.text)} ({i.confidence.value}, {i.support} ads; `{i.evidence_id}`)"
+        for i in b.insights
+    )
+    if c.eligible:
+        lines.append(
+            f"Middle 50%: {c.currency} {c.p25:,.2f}–{c.p75:,.2f} annually ({c.eligible} observations)."
+        )
+    if c.disclosure_pct is not None:
+        lines.append(f"Disclosure: {c.disclosure_pct}%.")
+    for title, metrics in [("Skills", b.skills), ("Employers", b.demand.employers)]:
+        lines.append("## " + title)
+        lines.extend(
+            [f"- {esc(x.name)}: {x.count} ({x.percent}%; `{x.evidence_id}`)" for x in metrics]
+            or ["No observations."]
+        )
+    lines.extend(
+        [
+            "## Recommendation",
+            esc(r.title),
+            f"{c.currency} {r.band[0]:,.2f}–{r.band[1]:,.2f} annually"
+            if r.band
+            else "No supported salary band.",
+            "Lead skills: " + (esc(", ".join(r.skills)) or "Unavailable"),
+            r.action,
+            "## Run notes",
+            esc(n.request),
+            f"Plan: {esc(', '.join(n.plan.titles))}, {esc(n.plan.location)}, {n.plan.days} days, target {n.plan.target}.",
+            f"Retrieved {n.raw}; invalid {n.invalid}; duplicates {n.duplicates}; analysed {n.analysed}; irrelevant {n.irrelevant}; unanalysed {n.unanalysed}.",
+        ]
+    )
+    lines.extend(f"- {esc(e.question)} → {esc(e.answer)}" for e in n.exchanges)
+    lines.extend(
+        f"- {esc(a.change)}: {esc(a.query.title)}, {a.query.days} days, {a.query.radius} km; {a.retrieved} retrieved; {a.relevant_total} relevant so far."
+        for a in n.attempts
+    )
+    lines.extend("- " + esc(v) for v in n.warnings + n.assumptions)
+    lines.append("See the companion JSON for calculation methods and supporting posting IDs.")
+    return "\n\n".join(lines) + "\n"
