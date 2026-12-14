@@ -35,20 +35,21 @@ def create_app(settings=None, *, analyst=None, search=None):
     @asynccontextmanager
     async def lifespan(app):
         with persistence(settings) as (repo, saver, store), httpx.Client() as client:
-            if repo.lease_acquired:
-                repo.prune(saver, settings.expiry_days)
             # A checkpointed report remains readable if a local operator removes a key.
             model = analyst or (Analyst(settings) if settings.configured else None)
             graph = build_graph(model, search or make_tool(settings, client), saver, store)
             runner = Runner(repo, graph, settings, enabled=model is not None)
-            if not repo.lease_acquired:
-                repo.on_lease = lambda: (
-                    repo.prune(saver, settings.expiry_days),
-                    runner.recover(),
-                )
-                # Railway zero-downtime deploys keep the previous replica live until /api/ready
-                # succeeds, so finish acquiring the writer lease right as the predecessor drains.
-                repo.start_handoff_watcher()
+
+            def initialize():
+                if repo.db is not None:
+                    # The libraries track migration versions. Table existence alone
+                    # misses partial setup and upgrades. Only the lease holder runs DDL.
+                    saver.setup()
+                    store.setup()
+                repo.prune(saver, settings.expiry_days)
+                runner.recover()
+
+            repo.start(initialize)
             app.state.runner = runner
             try:
                 yield
@@ -57,12 +58,6 @@ def create_app(settings=None, *, analyst=None, search=None):
                 await run_in_threadpool(app.state.runner.shutdown)
 
     app = FastAPI(title="TalentScope", version="1.0", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type", "X-Guest-Token"],
-    )
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -72,7 +67,19 @@ def create_app(settings=None, *, analyst=None, search=None):
             return response
         except Exception as exc:
             logging.error(json.dumps({"event": "http_error", "type": type(exc).__name__}))
-            return JSONResponse({"detail": "Service temporarily unavailable."}, 503)
+            return JSONResponse(
+                {"detail": "Service temporarily unavailable."},
+                503,
+                headers={"Cache-Control": "no-store"},
+            )
+
+    # Wrap even guard-generated 503s so the Vercel client can read their JSON.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-Guest-Token"],
+    )
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, exc):
@@ -84,6 +91,8 @@ def create_app(settings=None, *, analyst=None, search=None):
 
     @app.get("/api/ready")
     def ready():
+        # Cutover probe, deliberately not an admission guarantee. During Railway
+        # replacement the predecessor may still own the lease for a few seconds.
         runner = app.state.runner
         if not runner.enabled or runner.repo.lease_failed:
             raise HTTPException(503, "Service is not ready.")

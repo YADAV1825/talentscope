@@ -40,12 +40,10 @@ class Runner:
         self.repo, self.graph, self.settings = repo, graph, settings
         self.executor = ThreadPoolExecutor(max_workers=3)
         self._futures = set()
-        if self.repo.lease_acquired:
-            self.recover()
 
     def recover(self):
-        # Never blindly replay a paid call after process loss. Recover completed checkpoints
-        # or published pauses; interrupt IDs make stale browser responses safe to reject.
+        # Never blindly replay a paid call after process loss. A checkpoint
+        # may lead the HTTP snapshot (new pause/result) or trail it (lost command).
         with self.repo.lock:
             for r in list(self.repo.records.values()):
                 if r.status in ("created", "running"):
@@ -112,7 +110,7 @@ class Runner:
         with self.repo.lock:
             r = self.owned(key, owner)
             p = r.pause
-            if not p or p.pause_id != body.pause_id:
+            if not p or r.status != "awaiting_" + p.kind or p.pause_id != body.pause_id:
                 raise HTTPException(409, "This step has already been submitted.")
             if (
                 p.kind == "clarification"
@@ -137,6 +135,10 @@ class Runner:
             raise HTTPException(503, "Analysis providers are not configured.")
         if sum(v.status == "running" for v in self.repo.records.values()) >= 6:
             raise HTTPException(503, "All analysis slots are occupied. Try again shortly.")
+        if r.pause:
+            # Persist consumption before queuing the Command. A crash here may
+            # lose the answer, but must not resurrect the same single-use pause.
+            r.consumed_pause_id = r.pause.pause_id
         r.status, r.pause = "running", None
         self.repo.save(r)
         response = r.public()
@@ -160,7 +162,8 @@ class Runner:
 
     def execute(self, r, payload):
         try:
-            # Synchronous durability guarantees pauses and final reports survive sudden restarts.
+            # Wait for checkpoint writes between graph steps. The HTTP projection
+            # is a separate commit, so startup must reconcile interrupted runs.
             for update in self.graph.stream(
                 payload, config(r.id), stream_mode="updates", durability="sync"
             ):
@@ -186,7 +189,7 @@ class Runner:
             logging.error(
                 json.dumps({"event": "run_failed", "run": str(r.id), "type": type(exc).__name__})
             )
-            r.status = "failed"
+            r.status, r.pause = "failed", None
             r.error = (
                 str(exc)
                 if isinstance(exc, RunError)
@@ -195,7 +198,8 @@ class Runner:
             try:
                 self.repo.save(r)
             except Exception as save_exc:
-                # If the DB connection dropped mid-run, keep in-memory state consistent rather than stuck running.
+                # A failed database write cannot be published as durable state.
+                # Recovery reconciles the last committed projection on restart.
                 logging.error(
                     json.dumps(
                         {
@@ -205,12 +209,10 @@ class Runner:
                         }
                     )
                 )
-                with self.repo.lock:
-                    self.repo.records[r.id] = r.model_copy(deep=True)
 
     def finish(self, r, recovery=False):
         snapshot = self.graph.get_state(config(r.id)) if self.graph else None
-        if snapshot and snapshot.interrupts:
+        if snapshot and snapshot.interrupts and snapshot.interrupts[0].id != r.consumed_pause_id:
             item = snapshot.interrupts[0]
             r.pause = Pause(pause_id=item.id, **item.value)
             r.status = "awaiting_" + r.pause.kind

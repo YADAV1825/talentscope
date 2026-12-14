@@ -1,6 +1,7 @@
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from uuid import uuid4
 
 import jwt
@@ -200,47 +201,78 @@ def test_clarification_stage_not_duplicated():
         assert stages.count("Reviewed hiring scope") == 1
 
 
-def test_advisory_lease_handoff_and_split_brain_guard(monkeypatch):
+def test_advisory_lease_timeout_and_failed_initialization():
     from app.persistence import Repository
 
-    monkeypatch.setattr("app.persistence.time.sleep", lambda *_: None)
-    clock = [0.0]
+    class FakeDB:
+        closed = False
+        acquired = False
 
-    def fake_mono():
-        clock[0] += 0.3
-        return clock[0]
-
-    monkeypatch.setattr("app.persistence.time.monotonic", fake_mono)
-
-    class FakeResult:
-        def __init__(self, row=None, rows=None):
-            self._row = row
-            self._rows = rows or []
+        def execute(self, sql):
+            if "pg_try_advisory_lock" in sql:
+                return self
+            return []
 
         def fetchone(self):
-            return self._row
+            return {"acquired": self.acquired}
 
-        def __iter__(self):
-            return iter(self._rows)
-
-    class FakeDB:
-        def __init__(self, responses):
-            self.responses = list(responses)
-
-        def execute(self, sql, params=None):
-            if "pg_try_advisory_lock" in sql:
-                ok = self.responses.pop(0) if self.responses else False
-                return FakeResult(row={"acquired": ok})
-            if "SELECT snapshot" in sql:
-                return FakeResult(rows=[])
-            return FakeResult()
-
-    handoff = Repository(FakeDB([False, False, True]))
-    assert not handoff.lease_acquired
-    handoff.require_lease(timeout=5)
-    assert handoff.lease_acquired and not handoff.lease_failed
-
-    blocked = Repository(FakeDB([False]))
-    with pytest.raises(RuntimeError, match="one TalentScope process"):
+    blocked = Repository(FakeDB())
+    blocked.start(lambda: pytest.fail("initialized without ownership"), timeout=0)
+    with pytest.raises(RuntimeError, match="lease unavailable"):
         blocked.require_lease(timeout=1)
     assert blocked.lease_failed and not blocked.lease_acquired
+    blocked.stop()
+
+    broken = Repository(FakeDB())
+    broken.db.acquired = True
+
+    def fail():
+        raise ValueError("migration failed")
+
+    with pytest.raises(ValueError, match="migration"):
+        broken.start(fail)
+    with pytest.raises(RuntimeError, match="lease unavailable"):
+        broken.require_lease(timeout=0)
+
+
+@pytest.mark.skipif(not DB, reason="Requires migrated disposable TEST_DATABASE_URL")
+def test_postgres_rolling_handoff_and_preference():
+    # Two real PostgreSQL sessions, with the successor staying up after the
+    # predecessor exits. An empty pre-handoff history would lose the paused run.
+    with ExitStack() as stack:
+        with client(DB, starts_per_minute=100) as outgoing:
+            body = dict(request="Engineer, Texas", request_id=str(uuid4()), currency="GBP")
+            path = "/api/runs/" + outgoing.post("/api/runs", json=body).json()["id"]
+            pause = wait(outgoing, path)["pause"]
+            incoming = stack.enter_context(client(DB, guest_daily=100, starts_per_minute=100))
+            assert incoming.get("/api/ready").status_code == 200
+            assert not incoming.app.state.runner.repo.lease_acquired
+        assert incoming.get(path).json()["pause"] == pause
+        complete(
+            incoming,
+            path,
+            {"pause_id": pause["pause_id"], "answers": ["Software Engineering", "Austin"]},
+        )
+        next_run = incoming.post(
+            "/api/runs", json=dict(request="Data Analyst, Bangalore", request_id=str(uuid4()))
+        ).json()
+        next_path = "/api/runs/" + next_run["id"]
+        assert wait(incoming, next_path)["status"] == "completed"
+        assert incoming.get(next_path + "/brief").json()["compensation"]["currency"] == "GBP"
+        incoming.app.state.runner.repo.db.close()
+        response = incoming.get("/api/history", headers={"Origin": "http://localhost:5173"})
+        assert response.status_code == 503
+        assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+        assert incoming.get("/api/ready").status_code == 503
+
+
+@pytest.mark.skipif(not DB, reason="Requires migrated disposable TEST_DATABASE_URL")
+def test_crash_after_resume_admission(monkeypatch):
+    with client(DB, guest_daily=100, starts_per_minute=100) as c:
+        path, payload = start(c)
+        # Lose the queued command after the 202, before the next checkpoint.
+        monkeypatch.setattr(c.app.state.runner, "execute", lambda *_: None)
+        assert c.post(path + "/resume", json=payload).status_code == 202
+    with client(DB) as c:
+        assert c.get(path).json()["status"] == "failed"
+        assert c.post(path + "/resume", json=payload).status_code == 409

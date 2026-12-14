@@ -1,7 +1,7 @@
 """One small service, one writer. An advisory lease guards single-worker admission.
 
-Run projections are bounded by retention and the global daily limit. At larger scale
-replace the in-process index and lock with transactional claims and a worker queue.
+Expired projections are removed on startup, not by a continuous sweeper. At larger
+scale replace the in-process index and lock with transactional claims and a queue.
 """
 
 import logging
@@ -9,7 +9,6 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from threading import RLock
 
 import psycopg
 from langgraph.checkpoint.memory import InMemorySaver
@@ -27,15 +26,14 @@ from app.api import Record
 
 class Repository:
     def __init__(self, db=None):
-        self.lock = RLock()
+        self.lock = threading.RLock()
+        self._handoff = threading.Condition(self.lock)
         self.db = db
         self.records = {}
         self.lease_acquired = db is None
         self.lease_failed = False
-        self.on_lease = None
         self._closing = False
-        if db:
-            self.try_lease()
+        self._watcher = None
 
     def _load(self):
         self.records = {}
@@ -43,61 +41,87 @@ class Repository:
             record = Record.model_validate(row["snapshot"])
             self.records[record.id] = record
 
-    def try_lease(self) -> bool:
-        """Acquire the single-writer advisory lock and load committed run snapshots."""
-        with self.lock:
-            if self.lease_acquired:
-                return True
-            if not self.db:
+    def start(self, initialize, timeout=30):
+        """Only one thread polls PostgreSQL. Railway won't drain the old instance
+        until the new one answers its probe, so contention must not block startup.
+        """
+
+        def claim():
+            with self._handoff:
+                if self._closing:
+                    return False
+                if self.db is not None:
+                    row = self.db.execute(
+                        "SELECT pg_try_advisory_lock(884314108) AS acquired"
+                    ).fetchone()
+                    if not row["acquired"]:
+                        return False
+                # Initialization calls save/prune under this same reentrant lock.
+                # Other requests cannot see the index until recovery succeeds.
                 self.lease_acquired = True
-                return True
-            row = self.db.execute("SELECT pg_try_advisory_lock(884314108) AS acquired").fetchone()
-            if not row or not row["acquired"]:
-                return False
-            self._load()
-            self.lease_acquired = True
-            self.lease_failed = False
-            if self.on_lease:
-                self.on_lease()
-            logging.info('{"event": "lease_acquired"}')
-            return True
-
-    def require_lease(self, timeout=25):
-        """Wait out a draining predecessor during zero-downtime rolling deploys, else fail closed."""
-        with self.lock:
-            if self.lease_acquired:
-                return
-            deadline = time.monotonic() + timeout
-            while not self._closing and not self.try_lease():
-                if time.monotonic() >= deadline:
+                try:
+                    if self.db is not None:
+                        self._load()
+                    initialize()
+                except Exception:
+                    self.lease_acquired = False
                     self.lease_failed = True
-                    raise RuntimeError("Run only one TalentScope process per database")
-                time.sleep(0.25)
-            if self._closing and not self.lease_acquired:
-                raise RuntimeError("Service is shutting down.")
+                    raise
+                finally:
+                    self._handoff.notify_all()
+                return True
 
-    def start_handoff_watcher(self, timeout=30):
-        """Claim the lease in background once Railway sends SIGTERM to the previous replica."""
-        if self.lease_acquired or not self.db:
+        if claim():
             return
 
         def watch():
+            deadline = time.monotonic() + timeout
             try:
-                self.require_lease(timeout=timeout)
-            except Exception:
-                self.lease_failed = True
-                logging.error('{"event": "lease_handoff_failed"}')
+                while not self._closing:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Another writer still holds the lease")
+                    if claim():
+                        logging.info('{"event": "lease_acquired"}')
+                        return
+                    time.sleep(0.25)
+            except Exception as exc:
+                with self._handoff:
+                    self.lease_failed = True
+                    self._handoff.notify_all()
+                logging.error('{"event": "lease_handoff_failed", "type": "%s"}', type(exc).__name__)
 
-        threading.Thread(target=watch, name="lease-handoff", daemon=True).start()
+        self._watcher = threading.Thread(target=watch, name="lease-handoff", daemon=True)
+        self._watcher.start()
+
+    def require_lease(self, timeout=25):
+        # Condition.wait_for releases the entire RLock while waiting. Sleeping
+        # under it would serialize a fresh timeout for each queued HTTP request.
+        with self._handoff:
+            self._handoff.wait_for(
+                lambda: self.lease_acquired or self.lease_failed or self._closing, timeout
+            )
+            if self.db is not None and self.db.closed:
+                self.lease_failed = True  # a new connection would not own this session lock
+            if self._closing or self.lease_failed or not self.lease_acquired:
+                raise RuntimeError("Writer lease unavailable")
 
     def stop(self):
-        self._closing = True
+        with self._handoff:
+            self._closing = True
+            self._handoff.notify_all()
+        if self._watcher:
+            self._watcher.join()
 
     def save(self, run):
         """Publish only after durability. UI reads never observe a half-updated pause."""
         with self.lock:
             self.require_lease()
             if self.db:
+                # Only an in-flight resume needs the crash marker. Settled
+                # snapshots must still parse on the previous image (extra=forbid).
+                snapshot = run.model_dump(mode="json")
+                if run.status != "running" or run.consumed_pause_id is None:
+                    snapshot.pop("consumed_pause_id")
                 self.db.execute(
                     """INSERT INTO talent.runs(id,owner_key,request_id,created,snapshot)
                     VALUES(%s,%s,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot""",
@@ -106,7 +130,7 @@ class Repository:
                         run.owner,
                         run.request_id,
                         run.created,
-                        Jsonb(run.model_dump(mode="json")),
+                        Jsonb(snapshot),
                     ),
                 )
             self.records[run.id] = run.model_copy(deep=True)
@@ -168,14 +192,6 @@ def persistence(settings):
         pool.wait(timeout=15)
         saver = PostgresSaver(pool, serde=serde)
         store = PostgresStore(pool)
-        # Skip repeated DDL setup locks on warm rolling restarts once tables already exist.
-        schema_row = db.execute(
-            "SELECT to_regclass('talent_graph.checkpoints') AS c, to_regclass('talent_graph.store') AS s"
-        ).fetchone()
-        if not schema_row or not schema_row["c"]:
-            saver.setup()
-        if not schema_row or not schema_row["s"]:
-            store.setup()
         repo = Repository(db)
         try:
             yield repo, saver, store

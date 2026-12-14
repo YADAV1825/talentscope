@@ -62,6 +62,8 @@ class Record(Run):
     owner: str
     request_id: UUID
     fingerprint: str
+    # Optional for snapshots written before this field existed. Never returned to React.
+    consumed_pause_id: str | None = None
 
     def public(self):
         return Run.model_validate(self.model_dump(include=set(Run.model_fields)))
