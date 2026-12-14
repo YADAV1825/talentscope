@@ -1,0 +1,11 @@
+{
+  "name": "TalentScope",
+  "source": "frontend/src/style.css",
+  "colors": {
+    "light": {"paper":"#fbfbf8","side":"#f2f3ee","surface":"#ffffff","ink":"#20241f","secondary":"#626760","teal":"#176357","rule":"#e1e3dc"},
+    "dark": {"paper":"#1c201e","side":"#161917","surface":"#252a27","ink":"#f3f5ef","secondary":"#b6bcb5","teal":"#8cd6c0","rule":"#343b36"}
+  },
+  "type": {"interface":"Geist Variable","heading":"Newsreader Variable"},
+  "layout": {"measure":"704px","reading":"828px","radius":"9px","gap":"16px"},
+  "motion": {"speed":"180ms"}
+}
