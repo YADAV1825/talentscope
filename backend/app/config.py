@@ -1,24 +1,40 @@
 """Configuration errors fail closed. Local mode can start without billable services."""
 
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_ENV = Path(__file__).resolve().parents[1] / ".env"
+TOKEN_HARBOR_URL = "https://tokenharbor.ai/v1"
+TOKEN_HARBOR_MODEL = "deepseek-v4.1-flash:free"
+
 
 class Settings(BaseSettings):
+    # Resolve from this module, not the caller's working directory. A local .env
+    # symlink lets the API, live tests and sample CLI share one private file.
     model_config = SettingsConfigDict(
-        env_file=".env", extra="ignore", env_ignore_empty=True, hide_input_in_errors=True
+        env_file=BACKEND_ENV, extra="ignore", env_ignore_empty=True, hide_input_in_errors=True
     )
     environment: Literal["local", "production"] = "local"
     auth_mode: Literal["guest", "clerk", "both"] | None = None
     clerk_issuer: str = ""
     cors_origins: list[str] = ["http://localhost:5173"]
     database_url: SecretStr | None = None
-    llm_provider: Literal["openai", "compatible"] = "openai"
+    # Default factories read previously validated fields, so the gateway secret
+    # must be declared before provider selection, and provider before model.
+    tokenharbour_api: SecretStr | None = Field(None, exclude=True)
+    llm_provider: Literal["tokenharbor", "openai", "compatible"] = Field(
+        default_factory=lambda data: "tokenharbor" if data["tokenharbour_api"] else "openai"
+    )
     llm_base_url: str | None = None
-    llm_model: str = "gpt-4.1-mini"
+    llm_model: str = Field(
+        default_factory=lambda data: (
+            TOKEN_HARBOR_MODEL if data["llm_provider"] == "tokenharbor" else "gpt-4.1-mini"
+        )
+    )
     llm_api_key: SecretStr | None = None
     adzuna_app_id: SecretStr | None = None
     adzuna_app_key: SecretStr | None = None
@@ -29,8 +45,32 @@ class Settings(BaseSettings):
     expiry_days: int = Field(14, ge=1)
 
     @property
+    def model_key(self) -> SecretStr | None:
+        """Keep provider keys separate: never send a gateway key to a custom host."""
+        return self.tokenharbour_api if self.llm_provider == "tokenharbor" else self.llm_api_key
+
+    @property
+    def model_endpoint(self) -> str:
+        if self.llm_provider == "tokenharbor":
+            return TOKEN_HARBOR_URL
+        if self.llm_provider == "compatible":
+            return self.llm_base_url
+        return "https://api.openai.com/v1"
+
+    @property
+    def missing_credentials(self) -> list[str]:
+        fields = {
+            "TOKENHARBOUR_API"
+            if self.llm_provider == "tokenharbor"
+            else "LLM_API_KEY": self.model_key,
+            "ADZUNA_APP_ID": self.adzuna_app_id,
+            "ADZUNA_APP_KEY": self.adzuna_app_key,
+        }
+        return [name for name, value in fields.items() if not value]
+
+    @property
     def configured(self) -> bool:
-        return bool(self.llm_api_key and self.adzuna_app_id and self.adzuna_app_key)
+        return not self.missing_credentials
 
     @model_validator(mode="after")
     def guard(self):

@@ -21,7 +21,7 @@ REQUESTS = {"clear-request": "Data Analyst, Bangalore", "ambiguous-request": "En
 def live(settings: Settings, case: str):
     """Use the production graph and real adapters; keep sample threads out of user history."""
     if not settings.configured:
-        raise SystemExit("Set ADZUNA_APP_ID, ADZUNA_APP_KEY and LLM_API_KEY in backend/.env.")
+        raise SystemExit("Missing backend credentials: " + ", ".join(settings.missing_credentials))
     with httpx.Client() as client:
         graph = build_graph(
             Analyst(settings), make_tool(settings, client), InMemorySaver(), InMemoryStore()

@@ -29,12 +29,15 @@ React 19.3.1, Clerk React 6.22.1, TypeScript 7.0.2 and Vite 8.4.3.
 
 ## Exact order
 
-1. **Audit locally.** From `backend/` run `uv sync --frozen`, `cp .env.example .env`
+1. **Audit locally.** From `backend/` run `uv sync --frozen`, `cp -n .env.example .env`
    on a fresh checkout, then populate only the provider settings. From `frontend/` run
    `npm ci`. Run the [test commands](TESTING.md). Start `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000`
    from `backend/` and `npm run dev` from `frontend/`. Check `http://localhost:5173`.
-2. **Providers.** Obtain an Adzuna application ID and key and an independently funded OpenAI
-   API key. Confirm country coverage, quota, usage rights and attribution with
+2. **Providers.** Use `TOKENHARBOUR_API` from [Token Harbor](https://tokenharbor.ai/docs/getting-started/quickstart)
+   and a separate Adzuna application ID and key. On the original workstation `backend/.env`
+   is an ignored symlink to the shared private workspace `.env`. Never overwrite it.
+   Set the same variables in Railway's secret manager; the symlink does not ship.
+   Confirm country coverage, quota, usage rights and attribution with
    [Adzuna](https://developer.adzuna.com/docs/terms_of_service). Confirm the configured
    model accepts `bind_tools` and strict `json_schema` via Chat Completions. An alternative
    compatible endpoint is configurable, not certified. Set provider spend caps.
@@ -121,9 +124,10 @@ Values that must agree between services are **origins**, without a path or trail
 |CORS_ORIGINS|Backend config|Production required, JSON array e.g. `["https://your-app.vercel.app"]`; local `["http://localhost:5173"]`|
 |DATABASE_URL|Backend secret|Production required, optional locally, PostgreSQL URI|
 |ADZUNA_APP_ID, ADZUNA_APP_KEY|Backend secrets|Both required for live runs and production|
-|LLM_API_KEY|Backend secret|Required for live runs and production|
-|LLM_PROVIDER|Backend config|Optional `openai` default or `compatible`|
-|LLM_MODEL|Backend config|Optional `gpt-4.1-mini` default; confirm access|
+|TOKENHARBOUR_API|Backend secret|Required for Token Harbor. Exact spelling matters; never put it in Vite|
+|LLM_API_KEY|Backend secret|Required only for `openai` or `compatible`|
+|LLM_PROVIDER|Backend config|Set `tokenharbor` on Railway. Automatically selected with `TOKENHARBOUR_API`, otherwise `openai`. Also supports `compatible`|
+|LLM_MODEL|Backend config|`deepseek-v4.1-flash:free` default for Token Harbor, `gpt-4.1-mini` otherwise. Verify catalog and quotas|
 |LLM_BASE_URL|Backend config|Required only for compatible, trusted HTTPS API root including `/v1` if needed|
 |GUEST_DAILY, USER_DAILY|Backend config|Optional rolling 24-hour starts per identity: 3 and 15|
 |GLOBAL_DAILY, STARTS_PER_MINUTE|Backend config|Optional shared start limits: 50 per 24 hours, 5 per minute; lower for public evaluation|

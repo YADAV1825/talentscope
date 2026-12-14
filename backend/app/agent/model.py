@@ -45,12 +45,14 @@ def messages(prompt, data):
 
 class Analyst:
     def __init__(self, settings: Settings):
+        if not settings.model_key:
+            raise RunError("The selected analysis provider needs an API key.")
+        # ChatOpenAI is the protocol adapter. All four model operations share
+        # the selected endpoint and never fall back to a different provider.
         self.llm = ChatOpenAI(
             model=settings.llm_model,
-            api_key=settings.llm_api_key,
-            base_url=settings.llm_base_url
-            if settings.llm_provider == "compatible"
-            else "https://api.openai.com/v1",
+            api_key=settings.model_key,
+            base_url=settings.model_endpoint,
             temperature=0,
             max_tokens=4096,
             timeout=40,

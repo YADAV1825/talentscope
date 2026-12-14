@@ -65,7 +65,7 @@ RUN_LIVE=1 uv run pytest -q -m live
 uv run python -m app.samples
 ```
 
-Both commands spend API credits; sample generation already exercises the clear path.
+Both commands use provider quota and may spend credits depending on the model; sample generation already exercises the clear path.
 Check provider dashboard usage and limits first. Inspect raw source links, publication dates,
 currency assumptions and excerpts against the top skills. Recompute the median from eligible
 IDs. Confirm the ambiguous sample records the actual exchange. Run a new, unseen role through
@@ -74,9 +74,12 @@ the web app. Missing or thin coverage must be disclosed, never replaced by fixtu
 ## Local verification record
 
 Python 3.12.14, PostgreSQL 18.7, Node 24.18.0, npm 11.16.0. With disposable PostgreSQL:
-**28 passed, 1 skipped** (paid live test); **4 Playwright journeys passed** with synthetic
+**29 passed, 1 skipped** (live jobs test); **4 Playwright journeys passed** with synthetic
 providers. Frontend type check, build, Biome, Ruff and application startup exercised.
 Browser MCP checked the unconfigured state and the fixture workflow after reconnecting.
 Two visual passes included corrections to narrow title editing, short-screen spacing,
-dark error contrast and singular wording. Credentials, a real Clerk session, Docker runtime,
+dark error contrast and singular wording. A follow-up live Token Harbor check verified
+`deepseek-v4.1-flash:free` for structured intake, generating a bound tool call, and
+structured extraction and synthesis on isolated test inputs. No Adzuna results were
+used in that check. Adzuna credentials, a real Clerk session, Docker runtime,
 Supabase pooler and public host verification remain external checks.

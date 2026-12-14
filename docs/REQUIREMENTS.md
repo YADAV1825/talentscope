@@ -10,7 +10,7 @@ provider doubles. PostgreSQL checks used a local server. Evaluation weights in p
 |M Role, location, seniority, work mode, currency|structured Intent, agent/model.py and schemas.py|clear, ambiguous and SDK tests|Offline; actual interpretation varies by model|
 |M Human loop (20 with robustness)|clarity edge, 1–3 questions, two rounds, interrupt and Command, graph.py and runner.py|test_interrupt, test_bounded, Browser MCP|Offline; free-text answers need live checks|
 |M Checkpointer and same thread|persistence.py, runner.config|test_restart, reload, simultaneous resume|Confirmed local PostgreSQL; cloud pending|
-|M Plan and model-driven tool|Plan, Analyst.decide, @tool in tools.py, validate_query|test_protocol.py inspects SDK wire including invalid call|Offline; real key entitlement pending|
+|M Plan and model-driven tool|Plan, Analyst.decide, @tool in tools.py, validate_query|test_protocol.py inspects SDK wire including invalid call|Token Harbor generated a real tool call; Adzuna execution pending|
 |M Real postings and dedup|Adzuna search only, postings.py|test_dedup, HTTP transport and live samples|Adapter built; actual fetch unverified|
 |M Enough-postings edge|coverage, distinct searches, ≤2 expansions, shortfall note|test_parallel and test_partial|Offline; row and plan caps can end early|
 |M Small samples, vague input and API failures|routing.py, tools.page, graph.py, brief.py|empty and niche tests, vague replies, 429, 5xx, timeout, malformed data|Offline; complete acquisition failure stops|
@@ -28,8 +28,8 @@ provider doubles. PostgreSQL checks used a local server. Evaluation weights in p
 |B Long-term memory|owner-scoped Store in intake_request and persistence.py|test_clear_and_memory, Postgres setup|Verified memory isolation; check hosted retention|
 |M Repository and README (10)|local commits, README, both .env.example files, .gitignore|tracked files, locked installs, scan and build|Ready locally; public publication and fresh clone delegated|
 |M Original logic, allowed data and costs|tools.py, metrics.py, runner.py, no scraping|review against official Adzuna docs|Implemented; confirm actual account rights and budgets|
-|M Clear sample|app/samples.py → samples/clear-request|requires direct route, JSON/Markdown and notes|Blocked on provider keys|
-|M Ambiguous sample|app/samples.py → samples/ambiguous-request|requires actual pause, JSON/Markdown and notes|Blocked on provider keys|
+|M Clear sample|app/samples.py → samples/clear-request|requires direct route, JSON/Markdown and notes|Blocked on Adzuna keys|
+|M Ambiguous sample|app/samples.py → samples/ambiguous-request|requires actual pause, JSON/Markdown and notes|Blocked on Adzuna keys|
 |M Write-up (5)|../WRITEUP.md, four topics|short Markdown review|Written; candidate should personalize|
 |M Walkthrough and live interview|DEMO_SCRIPT.md and INTERVIEW_GUIDE.md|rehearse unseen request|Script and 55 Q&As ready; candidate records|
 |R Deployment (extras 5 with B)|Railway/Vercel configuration|smoke test public URL|delegated|

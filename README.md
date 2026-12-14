@@ -15,13 +15,15 @@ Use Python 3.12, [uv](https://docs.astral.sh/uv/) and Node 24 with npm. From the
 ```sh
 cd backend
 uv sync --frozen
-cp .env.example .env
+cp -n .env.example .env
 ```
 
-Edit `backend/.env`. Set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` from
-[Adzuna](https://developer.adzuna.com/signup), and `LLM_API_KEY` for a separately funded
-[OpenAI API account](https://platform.openai.com/). Default: `gpt-4.1-mini`.
-Compatible endpoints must support tool calls and strict JSON Schema responses.
+Edit `backend/.env` (or its private symlink target). Set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`
+from [Adzuna](https://developer.adzuna.com/signup) for job listings. Set `TOKENHARBOUR_API`
+from [Token Harbor](https://tokenharbor.ai/docs/getting-started/quickstart) for the model.
+The supplied template uses `deepseek-v4.1-flash:free` via `https://tokenharbor.ai/v1`.
+The gateway key alone selects those defaults if provider and model are unset.
+Other compatible endpoints must support tool calls and strict JSON Schema responses.
 Keep `AUTH_MODE=guest` and leave `DATABASE_URL` empty for local in-memory execution.
 See the [configuration table](docs/DEPLOYMENT_HANDOFF.md) for other modes.
 

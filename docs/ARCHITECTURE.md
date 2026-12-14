@@ -121,7 +121,7 @@ analysed = irrelevant + relevant
 [PostgresSaver and PostgresStore](https://docs.langchain.com/oss/python/langgraph/add-memory) ·
 [model tools and structured output](https://docs.langchain.com/oss/python/langchain/models) ·
 [ChatOpenAI](https://docs.langchain.com/oss/python/integrations/chat/openai) ·
-[GPT-4.1 mini capabilities](https://platform.openai.com/docs/models/gpt-4.1-mini) ·
+[Token Harbor gateway](https://tokenharbor.ai/docs/getting-started/quickstart) ·
 [Pydantic models](https://docs.pydantic.dev/latest/concepts/models/) ·
 [Adzuna search](https://developer.adzuna.com/docs/search) and [OpenAPI](https://developer.adzuna.com/swagger/spec/test2.json).
 Authentication and hosting references are in [the handoff](DEPLOYMENT_HANDOFF.md).
