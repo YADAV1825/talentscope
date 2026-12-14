@@ -209,7 +209,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         source="The Adzuna API · https://www.adzuna.co.uk/",
         summary=Summary(
             sentences=[
-                f"The retrieved sample contained {n} matching {'posting' if n == 1 else 'postings'} and {d.employer_count} named {'employer' if d.employer_count == 1 else 'employers'}.",
+                f"For {titles[0]} in {s['plan'].location}, the sample contained {n} matching {'posting' if n == 1 else 'postings'} and {d.employer_count} named {'employer' if d.employer_count == 1 else 'employers'}.",
                 insights[3].text,
                 "Treat the findings as directional." if limited or n < 10 else insights[1].text,
             ]
@@ -230,6 +230,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         notes=notes,
         evidence=Evidence(
             registry=m.registry,
+            skill_mentions={k: s["rows"][k] for k in m.registry["demand"].posting_ids},
             postings=[
                 s["jobs"][k].model_copy(
                     update={
@@ -273,7 +274,7 @@ def markdown(b: MarketBrief) -> str:
     lines = [
         f"# {esc(b.role)} · {esc(b.location)}",
         f"{b.generated.date()} · [The Adzuna API](https://www.adzuna.co.uk/)",
-        " ".join(b.summary.sentences),
+        esc(" ".join(b.summary.sentences)),
         f"**{o.label}**{' (provisional)' if o.provisional else ''}: {o.reason}",
         "## Findings",
     ]

@@ -200,6 +200,9 @@ class EvidenceReference(Schema):
 
 class Evidence(Schema):
     registry: dict[str, EvidenceReference]
+    # Verbatim extracted terms let reviewers reproduce alias matching without
+    # redistributing entire job snippets with the sample exports.
+    skill_mentions: dict[str, list[str]]
     postings: list[JobPosting]
 
 

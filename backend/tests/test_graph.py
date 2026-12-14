@@ -100,3 +100,10 @@ def test_sparse_pay_and_tampering():
     b.insights[0].text = "There were 999 matches."
     with pytest.raises(RunError):
         validate_evidence(b, result)
+
+
+def test_whole_skill_match():
+    graph, _, start, cfg = make([ad(1) | {"description": "PostgreSQL"}])
+    b = graph.invoke(start, cfg)["brief"]
+    assert b.evidence.skill_mentions == {"adzuna:in:1": ["PostgreSQL"]}
+    assert [v.name for v in b.skills] == ["PostgreSQL"]

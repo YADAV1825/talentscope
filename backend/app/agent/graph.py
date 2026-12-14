@@ -1,5 +1,6 @@
 """Actual control flow, including both human gates, conditional retry and map/reduce."""
 
+import re
 from datetime import UTC, datetime
 
 from langgraph.graph import END, START, StateGraph
@@ -142,8 +143,13 @@ def build_graph(model, tool, checkpointer, store):
                 ad = items[r.index]
                 snippet = fold(ad["title"] + " " + ad["description"])
                 # Require a verbatim source span before aliasing. Snippets are untrusted.
+                # Token boundaries prevent "SQL" inside "PostgreSQL" or "R" inside
+                # "reporting" from being counted as a separate requested skill.
                 skills = [
-                    v.strip() for v in r.skills if 0 < len(v.strip()) <= 60 and fold(v) in snippet
+                    v.strip()
+                    for v in r.skills
+                    if 0 < len(v.strip()) <= 60
+                    and re.search(r"(?<!\w)" + re.escape(fold(v)) + r"(?!\w)", snippet)
                 ]
                 rows[ad["id"]] = skills[:8] if r.relevant else None
             return rows
