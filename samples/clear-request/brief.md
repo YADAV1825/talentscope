@@ -12,7 +12,7 @@ For Data Analyst in Bangalore, the sample contained 4 matching postings and 3 na
 
 - 0 of 4 dated postings appeared in the last seven days. (Low, 0 ads; `recent`)
 
-- 0 of 4 matching ads included non-estimated pay. (Low, 0 ads; `disclosure`)
+- 0 of 4 matching ads had usable non-estimated pay fields. (Low, 0 ads; `disclosure`)
 
 - No comparable annual pay was available. (Low, 0 ads; `median`)
 
@@ -42,7 +42,7 @@ Disclosure: 0.0%.
 
 - accruals: 1 (25.0%; `skill-8`)
 
-- attribute definitions: 1 (25.0%; `skill-9`)
+- AI/GenAI tools: 1 (25.0%; `skill-9`)
 
 ## Employers
 
@@ -58,15 +58,15 @@ Data Analyst
 
 No supported salary band.
 
-Lead skills: AI, Business Intelligence, dashboards, analytical models, automation
+Lead skills: AI, analytical models, automation, Business Intelligence, dashboards
 
-Lead with AI and Business Intelligence. Separate essentials from preferences.
+Lead with AI and analytical models. Separate essentials from preferences.
 
 ## Run notes
 
 Data Analyst, Bangalore
 
-Plan: Data Analyst, Business Data Analyst, Analytics Analyst, Bangalore, 30 days, target 30.
+Plan: Data Analyst, Business Data Analyst, Data Insights Analyst, Bangalore, 30 days, target 30.
 
 Retrieved 9; invalid 0; duplicates 5; analysed 4; irrelevant 0; unanalysed 0.
 
@@ -74,7 +74,7 @@ Retrieved 9; invalid 0; duplicates 5; analysed 4; irrelevant 0; unanalysed 0.
 
 - title: Data Analyst → Business Data Analyst, days: 30 → 60: Business Data Analyst, 60 days, place labels; 3 retrieved; 3 relevant so far.
 
-- title: Business Data Analyst → Analytics Analyst, days: 60 → 90: Analytics Analyst, 90 days, place labels; 4 retrieved; 4 relevant so far.
+- title: Business Data Analyst → Data Insights Analyst, days: 60 → 90: Data Insights Analyst, 90 days, place labels; 4 retrieved; 4 relevant so far.
 
 - Below the target of 30 relevant postings after 3 search attempts.
 
@@ -86,9 +86,13 @@ Retrieved 9; invalid 0; duplicates 5; analysed 4; irrelevant 0; unanalysed 0.
 
 - Boards searched: adyen, affirm, airbnb, airtable, andurilindustries, anthropic, asana, ashby:alan, ashby:cognition, ashby:cohere, ashby:deliveroo, ashby:elevenlabs, ashby:harvey, ashby:helsing, ashby:linear, ashby:lovable, ashby:modal, ashby:notion, ashby:openai, ashby:perplexity, ashby:plaid, ashby:posthog, ashby:ramp, ashby:replit, ashby:runway, ashby:suno, ashby:supabase, ashby:synthesia, ashby:vanta, ashby:wayve, ashby:writer, brex, canonical, carta, celonis, chime, clear, cleo, cloudflare, cockroachlabs, coinbase, coreweave, coursera, databricks, datadog, deliveroo, discord, doordashusa, dropbox, druva, duolingo, elastic, faire, figma, flatironhealth, flexport, gitlab, glance, gocardless, grafanalabs, graphcore, groww, gusto, hellofresh, hubspotjobs, inmobi, instacart, intercom, klaviyo, launchdarkly, lever:palantir, lever:zoox, lucidmotors, lyft, mavenclinic, mixpanel, mongodb, monzo, n26, natera, netlify, okta, oscar, pinterest, planetscale, purestorage, reddit, roblox, rubrik, samsara, scaleai, smartrecruiters:BoschGroup, smartrecruiters:Devoteam, smartrecruiters:Eurofins, smartrecruiters:Experian, smartrecruiters:Wise, smartsheet, spacex, squarespace, stripe, tide, toast, twilio, vercel, verkada, waymo, wise, ziprecruiter, zscaler.
 
-- Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.
+- SmartRecruiters is limited to three pages per board and country. Its adapter does not extract pay.
 
-- Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.
+- Current title terms first, then newest. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.
+
+- Disclosure covers usable structured fields, not every mention in prose. Multi-location ranges may not be city-specific.
+
+- Greenhouse USD base salary is assumed annual when no period is stated. Unknown or conflicting periods are excluded from quartiles.
 
 - Hourly × 2,080; monthly × 12. No currency conversion.
 

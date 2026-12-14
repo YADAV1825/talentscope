@@ -27,8 +27,8 @@
     "role": "assistant",
     "kind": "brief",
     "sentences": [
-      "For Software Engineer in Austin, Texas, the sample contained 22 matching postings and 4 named employers.",
-      "Median annual pay was USD 187,000.00.",
+      "For Software Engineer in Austin, Texas, the sample contained 20 matching postings and 4 named employers.",
+      "Median annualized midpoint: USD 187,000.00 (3 comparable ads, low confidence).",
       "Treat the findings as directional."
     ]
   }

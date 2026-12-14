@@ -95,13 +95,13 @@ def main():
         (directory / "conversation.json").write_text(json.dumps(conversation, indent=2) + "\n")
         (directory / "brief.json").write_text(brief.model_dump_json(indent=2) + "\n")
         (directory / "brief.md").write_text(markdown)
-        notes_json = brief.notes.model_dump_json(indent=2) + "\n"
-        (directory / "run-notes.json").write_text(notes_json)
-        (directory / "notes.json").write_text(notes_json)
+        (directory / "run-notes.json").write_text(brief.notes.model_dump_json(indent=2) + "\n")
         (directory / "README.md").write_text(
             f"# {request}\n\nGenerated {brief.generated.isoformat()}. "
             f"Matched {brief.demand.relevant} posting{'s' if brief.demand.relevant != 1 else ''}. "
-            "See conversation.json and run-notes.json for full traceability.\n"
+            "Real public postings and live inference, not a census. "
+            + ("Clarification answers are scripted inputs. " if brief.notes.exchanges else "")
+            + "See conversation.json, run-notes.json and the evidence registry in brief.json.\n"
         )
         print(
             f"Generated {case}: {brief.demand.relevant} relevant posting{'s' if brief.demand.relevant != 1 else ''}"

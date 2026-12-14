@@ -1,7 +1,7 @@
 {
   "role": "Data Analyst",
   "location": "Bangalore",
-  "generated": "2026-12-14T20:44:41.186311Z",
+  "generated": "2026-12-14T21:10:46.599612Z",
   "source": "Public Employer Boards (Greenhouse, Ashby, Lever, SmartRecruiters)",
   "summary": {
     "sentences": [
@@ -24,7 +24,7 @@
       "evidence_id": "recent"
     },
     {
-      "text": "0 of 4 matching ads included non-estimated pay.",
+      "text": "0 of 4 matching ads had usable non-estimated pay fields.",
       "confidence": "Low",
       "support": 0,
       "evidence_id": "disclosure"
@@ -140,7 +140,7 @@
       "evidence_id": "skill-8"
     },
     {
-      "name": "attribute definitions",
+      "name": "AI/GenAI tools",
       "count": 1,
       "percent": 25.0,
       "evidence_id": "skill-9"
@@ -151,12 +151,12 @@
     "band": null,
     "skills": [
       "AI",
-      "Business Intelligence",
-      "dashboards",
       "analytical models",
-      "automation"
+      "automation",
+      "Business Intelligence",
+      "dashboards"
     ],
-    "action": "Lead with AI and Business Intelligence. Separate essentials from preferences.",
+    "action": "Lead with AI and analytical models. Separate essentials from preferences.",
     "emphasis": "skills",
     "fallback": false
   },
@@ -172,7 +172,7 @@
       "titles": [
         "Data Analyst",
         "Business Data Analyst",
-        "Analytics Analyst"
+        "Data Insights Analyst"
       ],
       "location": "Bangalore",
       "days": 30,
@@ -207,14 +207,14 @@
       },
       {
         "query": {
-          "title": "Analytics Analyst",
+          "title": "Data Insights Analyst",
           "location": "Bangalore",
           "country": "in",
           "days": 90,
           "radius": 0,
           "pages": 1
         },
-        "change": "title: Business Data Analyst → Analytics Analyst, days: 60 → 90",
+        "change": "title: Business Data Analyst → Data Insights Analyst, days: 60 → 90",
         "retrieved": 4,
         "relevant_total": 4
       }
@@ -229,8 +229,10 @@
       "The sample measures advertised demand, not candidate supply or time to hire.",
       "Selected public employer boards only across Greenhouse, Ashby, Lever, and SmartRecruiters. No matches does not mean no local jobs.",
       "Boards searched: adyen, affirm, airbnb, airtable, andurilindustries, anthropic, asana, ashby:alan, ashby:cognition, ashby:cohere, ashby:deliveroo, ashby:elevenlabs, ashby:harvey, ashby:helsing, ashby:linear, ashby:lovable, ashby:modal, ashby:notion, ashby:openai, ashby:perplexity, ashby:plaid, ashby:posthog, ashby:ramp, ashby:replit, ashby:runway, ashby:suno, ashby:supabase, ashby:synthesia, ashby:vanta, ashby:wayve, ashby:writer, brex, canonical, carta, celonis, chime, clear, cleo, cloudflare, cockroachlabs, coinbase, coreweave, coursera, databricks, datadog, deliveroo, discord, doordashusa, dropbox, druva, duolingo, elastic, faire, figma, flatironhealth, flexport, gitlab, glance, gocardless, grafanalabs, graphcore, groww, gusto, hellofresh, hubspotjobs, inmobi, instacart, intercom, klaviyo, launchdarkly, lever:palantir, lever:zoox, lucidmotors, lyft, mavenclinic, mixpanel, mongodb, monzo, n26, natera, netlify, okta, oscar, pinterest, planetscale, purestorage, reddit, roblox, rubrik, samsara, scaleai, smartrecruiters:BoschGroup, smartrecruiters:Devoteam, smartrecruiters:Eurofins, smartrecruiters:Experian, smartrecruiters:Wise, smartsheet, spacex, squarespace, stripe, tide, toast, twilio, vercel, verkada, waymo, wise, ziprecruiter, zscaler.",
-      "Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
-      "Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.",
+      "SmartRecruiters is limited to three pages per board and country. Its adapter does not extract pay.",
+      "Current title terms first, then newest. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+      "Disclosure covers usable structured fields, not every mention in prose. Multi-location ranges may not be city-specific.",
+      "Greenhouse USD base salary is assumed annual when no period is stated. Unknown or conflicting periods are excluded from quartiles.",
       "Hourly × 2,080; monthly × 12. No currency conversion.",
       "One midpoint or single supplied amount per ad. Estimates and unknown prediction flags are excluded."
     ],
@@ -342,7 +344,7 @@
         "posting_ids": [],
         "sample_size": 0,
         "denominator": 4,
-        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.5. No FX conversion."
+        "method": "One annualized midpoint per eligible ad, interpolated at (n−1) × 0.5. No FX conversion."
       },
       "p25": {
         "id": "p25",
@@ -351,7 +353,7 @@
         "posting_ids": [],
         "sample_size": 0,
         "denominator": 4,
-        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.25. No FX conversion."
+        "method": "One annualized midpoint per eligible ad, interpolated at (n−1) × 0.25. No FX conversion."
       },
       "p75": {
         "id": "p75",
@@ -360,7 +362,7 @@
         "posting_ids": [],
         "sample_size": 0,
         "denominator": 4,
-        "method": "Annual midpoints, sorted and interpolated at (n−1) × 0.75. No FX conversion."
+        "method": "One annualized midpoint per eligible ad, interpolated at (n−1) × 0.75. No FX conversion."
       },
       "skill-0": {
         "id": "skill-0",
@@ -470,7 +472,7 @@
       },
       "skill-9": {
         "id": "skill-9",
-        "metric": "attribute definitions",
+        "metric": "AI/GenAI tools",
         "value": 1,
         "posting_ids": [
           "greenhouse:purestorage:8212868"
@@ -482,21 +484,20 @@
     },
     "skill_mentions": {
       "greenhouse:purestorage:8212868": [
+        "AI/GenAI tools",
         "data profiling",
         "data quality rule development",
         "root-cause analysis",
-        "data requirements",
-        "attribute definitions",
-        "validation rules",
         "source-to-target analysis",
+        "reconciliation",
         "MDM"
       ],
       "greenhouse:stripe:8364868": [
+        "corporate finance",
         "month end close processes",
         "accounting",
         "accruals",
         "opex management",
-        "financial analysis",
         "financial forecasting",
         "BvA (variance analysis)"
       ],
@@ -508,7 +509,7 @@
         "predictive models",
         "AI",
         "automation",
-        "business applications"
+        "forecasting"
       ],
       "smartrecruiters:Eurofins:744000165074564": [
         "Power Platform",
@@ -530,7 +531,7 @@
         "employer": "Everpure",
         "location": "Bangalore, India; Office - Bangalore",
         "created": "2026-09-25T08:19:37-04:00",
-        "retrieved": "2026-12-14T20:45:27.908282Z",
+        "retrieved": "2026-12-14T21:11:42.414615Z",
         "url": "https://job-boards.greenhouse.io/purestorage/jobs/8212868",
         "description": "",
         "salary_min": null,
@@ -547,7 +548,7 @@
         "employer": "Stripe",
         "location": "Bengaluru; India Locations",
         "created": "2026-11-11T07:40:40-05:00",
-        "retrieved": "2026-12-14T20:45:06.331238Z",
+        "retrieved": "2026-12-14T21:11:20.700328Z",
         "url": "https://stripe.com/jobs/search?gh_jid=8364868",
         "description": "",
         "salary_min": null,
@@ -564,7 +565,7 @@
         "employer": "Eurofins",
         "location": "Bengaluru, KA, India",
         "created": "2026-12-03T15:30:07.959000Z",
-        "retrieved": "2026-12-14T20:44:48.549306Z",
+        "retrieved": "2026-12-14T21:10:49.632798Z",
         "url": "https://jobs.smartrecruiters.com/Eurofins/744000165073809-senior-data-analyst",
         "description": "",
         "salary_min": null,
@@ -581,7 +582,7 @@
         "employer": "Eurofins",
         "location": "Bengaluru, KA, India",
         "created": "2026-12-03T15:36:36.100000Z",
-        "retrieved": "2026-12-14T20:44:48.549306Z",
+        "retrieved": "2026-12-14T21:10:49.621764Z",
         "url": "https://jobs.smartrecruiters.com/Eurofins/744000165074564-bi-data-analyst-power-platform",
         "description": "",
         "salary_min": null,
