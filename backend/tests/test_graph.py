@@ -87,3 +87,16 @@ def test_partial():
     b = g.invoke(start, cfg)["brief"]
     assert (b.notes.unanalysed, b.notes.irrelevant, b.demand.relevant) == (20, 1, 29)
     assert b.outlook.provisional and len(m.calls) == 3
+
+
+def test_sparse_pay_and_tampering():
+    rows = [ad(i) | {"salary_is_predicted": str(int(i >= 3))} for i in range(40)]
+    g, _, start, cfg = make(rows)
+    result = g.invoke(start, cfg)
+    b = result["brief"]
+    assert b.compensation.disclosure_pct == 7.5 and b.compensation.eligible == 3
+    assert b.recommendation.band is None
+    assert next(x for x in b.insights if x.evidence_id == "median").confidence == "Low"
+    b.insights[0].text = "There were 999 matches."
+    with pytest.raises(RunError):
+        validate_evidence(b, result)

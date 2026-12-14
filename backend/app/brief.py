@@ -3,7 +3,7 @@
 import re
 
 from app.agent.state import State
-from app.metrics import calculate
+from app.metrics import calculate, disclosed
 from app.schemas import (
     Confidence,
     Evidence,
@@ -32,7 +32,7 @@ def outlook(demand, limited):
     if demand.relevant >= 50 and demand.employer_count >= 15 and demand.recent_7d >= 25:
         label, reason = (
             "Hard to fill",
-            "Many distinct employers advertised recently; budget for stronger competition.",
+            "The sample combines many employers with high recent ad volume; budget for stronger competition.",
         )
     elif (
         demand.relevant >= 10
@@ -64,7 +64,8 @@ def outlook(demand, limited):
     )
 
 
-def build_brief(s: State, model) -> MarketBrief:
+def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> MarketBrief:
+    """Use an editor once. Verification can replay the exact choices without another call."""
     m = s["metrics"]
     d, c = m.demand, m.compensation
     n = d.relevant
@@ -81,10 +82,17 @@ def build_brief(s: State, model) -> MarketBrief:
         warnings.append("Malformed provider rows were excluded.")
     limited = bool(warnings)
     demand_grade = confidence(n, n / max(1, len(s["jobs"])), limited)
-    pay_grade = confidence(c.eligible, c.eligible / max(1, n), limited)
+    # Very wide interquartile spread suggests a mix of seniorities or pay units.
+    inconsistent = c.p25 is not None and c.p75 > 2 * c.p25
+    pay_grade = confidence(c.eligible, c.eligible / max(1, n), limited or inconsistent)
+    if inconsistent:
+        warnings.append(
+            "Pay varies widely. Check seniority and salary units before setting a range."
+        )
+        pay_grade = Confidence.low
     band = None if pay_grade == Confidence.low else (c.p25, c.p75)
     if not band:
-        warnings.append("Too few comparable disclosures to recommend a salary band.")
+        warnings.append("The evidence does not support a salary band.")
     insights = []
 
     def insight(key, text, grade):
@@ -94,15 +102,23 @@ def build_brief(s: State, model) -> MarketBrief:
             )
         )
 
-    insight("demand", f"{n} distinct postings matched the hiring scope.", demand_grade)
+    insight(
+        "demand",
+        f"{n} distinct {'posting' if n == 1 else 'postings'} matched the hiring scope.",
+        demand_grade,
+    )
     insight(
         "recent",
-        f"{d.recent_7d} of {d.dated} dated postings appeared in the last seven days.",
+        f"{d.recent_7d} of {d.dated} dated {'posting' if d.dated == 1 else 'postings'} appeared in the last seven days."
+        if d.dated
+        else "No publication dates were available.",
         confidence(d.recent_7d, d.dated / max(1, n), limited),
     )
     insight(
         "disclosure",
-        f"{c.disclosed} of {n} matching ads included non-estimated pay.",
+        f"{c.disclosed} of {n} matching {'ad' if n == 1 else 'ads'} included non-estimated pay."
+        if n
+        else "No matching ads were available to check for pay.",
         confidence(c.disclosed, c.disclosed / max(1, n), limited),
     )
     insight(
@@ -123,8 +139,8 @@ def build_brief(s: State, model) -> MarketBrief:
         top = d.employers[0]
         insight(
             top.evidence_id,
-            f"{top.name} advertised {top.count} matching roles.",
-            confidence(top.count, 1, limited),
+            f"{top.name} advertised {top.count} matching {'role' if top.count == 1 else 'roles'}.",
+            confidence(top.count, m.registry["employers"].sample_size / max(n, 1), limited),
         )
 
     titles = s["plan"].titles
@@ -138,26 +154,32 @@ def build_brief(s: State, model) -> MarketBrief:
             raise ValueError("Missing support")
         return choice
 
-    try:
-        choice = model.synthesize(
-            {
-                "titles": titles,
-                "skills": skills,
-                "band": band,
-                "findings": [x.text for x in insights],
-            },
-            verify,
-        )
-    except RunError:
+    choice = selected
+    if model is not None:
+        try:
+            choice = model.synthesize(
+                {
+                    "titles": titles,
+                    "skills": skills,
+                    "band": band,
+                    "findings": [x.text for x in insights],
+                },
+                verify,
+            )
+        except RunError:
+            choice = None
+    fallback = choice is None
+    if fallback:
         choice = Synthesis(
             title=titles[0], lead_skills=skills, emphasis="skills" if skills else "scope"
         )
         warnings.append(
             "Editorial review unavailable. Recommendations follow the approved title and observed rankings."
         )
+    verify(choice)
     action = {
-        "skills": "Lead with the most requested skills and separate essentials from preferences.",
-        "pay": "Publish a clear range and explain what moves an offer toward the upper end.",
+        "skills": f"Lead with {', '.join(choice.lead_skills[:2])} and separate essentials from preferences.",
+        "pay": "Publish the middle pay range and explain what moves an offer toward its upper end.",
         "scope": "Confirm the seniority and work arrangement before advertising.",
     }[choice.emphasis]
     assumptions = [
@@ -187,9 +209,9 @@ def build_brief(s: State, model) -> MarketBrief:
         source="The Adzuna API · https://www.adzuna.co.uk/",
         summary=Summary(
             sentences=[
-                f"The search found {n} matching postings from {d.employer_count} named employers in the retrieved sample.",
+                f"The retrieved sample contained {n} matching {'posting' if n == 1 else 'postings'} and {d.employer_count} named {'employer' if d.employer_count == 1 else 'employers'}.",
                 insights[3].text,
-                action,
+                "Treat the findings as directional." if limited or n < 10 else insights[1].text,
             ]
         ),
         insights=insights,
@@ -197,7 +219,12 @@ def build_brief(s: State, model) -> MarketBrief:
         compensation=c,
         skills=m.skills,
         recommendation=Recommendation(
-            title=choice.title, skills=choice.lead_skills, band=band, action=action
+            title=choice.title,
+            skills=choice.lead_skills,
+            band=band,
+            action=action,
+            emphasis=choice.emphasis,
+            fallback=fallback,
         ),
         outlook=outlook(d, limited or demand_grade == Confidence.low),
         notes=notes,
@@ -207,10 +234,9 @@ def build_brief(s: State, model) -> MarketBrief:
                 s["jobs"][k].model_copy(
                     update={
                         "description": "",
-                        "estimated": s["jobs"][k].estimated,
                         **(
                             {"salary_min": None, "salary_max": None}
-                            if s["jobs"][k].estimated is not False
+                            if not disclosed(s["jobs"][k])
                             else {}
                         ),
                     }
@@ -223,18 +249,17 @@ def build_brief(s: State, model) -> MarketBrief:
 
 def validate_evidence(brief: MarketBrief, state: State):
     """Recompute from originals, not a second copy of the model's assertions."""
-    m = calculate(state)
-    if (
-        brief.demand != m.demand
-        or brief.compensation != m.compensation
-        or brief.skills != m.skills
-        or brief.evidence.registry != m.registry
-        or [p.id for p in brief.evidence.postings] != m.registry["demand"].posting_ids
-        or any(
-            x.evidence_id not in m.registry or x.support != m.registry[x.evidence_id].sample_size
-            for x in brief.insights
-        )
-    ):
+    # Validate the actual prose, band, references and outlook as well as metric values.
+    # Only the editor's constrained selections are permitted to vary between calls.
+    r = brief.recommendation
+    selected = (
+        None if r.fallback else Synthesis(title=r.title, lead_skills=r.skills, emphasis=r.emphasis)
+    )
+    try:
+        expected = build_brief({**state, "metrics": calculate(state)}, selected=selected)
+    except ValueError:
+        raise RunError("Unsupported editorial choices.") from None
+    if brief != expected:
         raise RunError("The report failed its evidence check.")
 
 
@@ -276,7 +301,7 @@ def markdown(b: MarketBrief) -> str:
             if r.band
             else "No supported salary band.",
             "Lead skills: " + (esc(", ".join(r.skills)) or "Unavailable"),
-            r.action,
+            esc(r.action),
             "## Run notes",
             esc(n.request),
             f"Plan: {esc(', '.join(n.plan.titles))}, {esc(n.plan.location)}, {n.plan.days} days, target {n.plan.target}.",

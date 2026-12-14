@@ -25,7 +25,7 @@ def build_graph(model, tool, checkpointer, store):
         pref = store.get(namespace, "display")
         return {
             "started": datetime.now(UTC),
-            "currency": pref.value["currency"] if pref else None,
+            "currency": s.get("currency") or (pref.value["currency"] if pref else None),
             "rounds": 0,
             "exchanges": [],
             "attempts": [],
@@ -60,7 +60,7 @@ def build_graph(model, tool, checkpointer, store):
             "plan": Plan(
                 titles=list(titles.values())[:4],
                 location=i.location,
-                days=min(30, i.max_days or 90),
+                days=i.max_days or 30,
                 target=30,
             ),
             "currency": currency.upper(),

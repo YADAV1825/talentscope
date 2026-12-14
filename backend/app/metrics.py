@@ -166,7 +166,7 @@ def calculate(s: State) -> Metrics:
     def quantile(key, p):
         return record(
             key,
-            f"{key} · {s['currency']} / year",
+            f"{key.capitalize()} · {s['currency']} / year",
             percentile(list(salaries.values()), p),
             list(salaries),
             f"Annual midpoints, sorted and interpolated at (n−1) × {p}. No FX conversion.",

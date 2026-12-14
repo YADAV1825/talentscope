@@ -33,7 +33,8 @@ def config(key):
 
 
 class Runner:
-    def __init__(self, repo, graph, settings):
+    def __init__(self, repo, graph, settings, enabled=True):
+        self.enabled = enabled
         self.repo, self.graph, self.settings = repo, graph, settings
         self.executor = ThreadPoolExecutor(max_workers=3)
         # Never blindly replay a paid call after process loss. Recover completed checkpoints
@@ -114,7 +115,7 @@ class Runner:
             return self.submit(r, Command(resume=value))
 
     def submit(self, r, payload):
-        if not self.graph:
+        if not self.enabled:
             raise HTTPException(503, "Analysis providers are not configured.")
         if sum(v.status == "running" for v in self.repo.records.values()) >= 6:
             raise HTTPException(503, "All analysis slots are occupied. Try again shortly.")

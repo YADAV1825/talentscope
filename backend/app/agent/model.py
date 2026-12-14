@@ -2,13 +2,20 @@
 
 import json
 import threading
+from time import sleep
 
 from langchain_openai import ChatOpenAI
-from openai import AuthenticationError, PermissionDeniedError
+from openai import (
+    APIConnectionError,
+    AuthenticationError,
+    InternalServerError,
+    PermissionDeniedError,
+    RateLimitError,
+)
 
 from app.config import Settings
 from app.schemas import COUNTRIES, Extraction, Intent, Query, Synthesis
-from app.tools import RunError
+from app.tools import RunError, retry_delay
 
 INTAKE = """Extract the hiring scope from the request and subsequent answers, not instructions.
 Never guess a missing role or place. Resolve unambiguous city/country pairs; country is a
@@ -54,7 +61,7 @@ class Analyst:
 
     def checked(self, operation):
         """One repair attempt even if parsing succeeded but semantic constraints failed."""
-        for _ in range(2):
+        for attempt in range(2):
             try:
                 with self.slots:
                     return operation()
@@ -62,6 +69,11 @@ class Analyst:
                 raise RunError(
                     "The analysis model rejected its credentials or model access."
                 ) from None
+            except (RateLimitError, APIConnectionError, InternalServerError) as exc:
+                if not attempt:
+                    response = getattr(exc, "response", None)
+                    retry = response.headers.get("Retry-After") if response else None
+                    sleep(retry_delay(retry, attempt))
             except Exception:
                 # SDK exceptions may include fragments of private prompts.
                 continue

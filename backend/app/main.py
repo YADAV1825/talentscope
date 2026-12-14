@@ -36,15 +36,10 @@ def create_app(settings=None, *, analyst=None, search=None):
     async def lifespan(app):
         with persistence(settings) as (repo, saver, store), httpx.Client() as client:
             repo.prune(saver, settings.expiry_days)
-            graph = None
-            if analyst or settings.configured:
-                graph = build_graph(
-                    analyst or Analyst(settings),
-                    search or make_tool(settings, client),
-                    saver,
-                    store,
-                )
-            app.state.runner = Runner(repo, graph, settings)
+            # A checkpointed report remains readable if a local operator removes a key.
+            model = analyst or (Analyst(settings) if settings.configured else None)
+            graph = build_graph(model, search or make_tool(settings, client), saver, store)
+            app.state.runner = Runner(repo, graph, settings, enabled=model is not None)
             try:
                 yield
             finally:
@@ -80,7 +75,7 @@ def create_app(settings=None, *, analyst=None, search=None):
     @app.get("/api/ready")
     def ready():
         runner = app.state.runner
-        if not runner.graph:
+        if not runner.enabled:
             raise HTTPException(503, "Missing provider configuration.")
         if runner.repo.db:
             runner.repo.db.execute("SELECT 1")

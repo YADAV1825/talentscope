@@ -29,7 +29,7 @@ def retry_delay(value: str | None, attempt: int) -> float:
         except (TypeError, ValueError, OverflowError):
             pass
     if delay > 15:
-        raise RunError("Job search is rate limited. Try again later.")
+        raise RunError("A provider is rate limited. Try again later.")
     return delay
 
 

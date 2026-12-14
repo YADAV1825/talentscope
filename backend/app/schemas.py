@@ -40,6 +40,24 @@ class Intent(Schema):
     flexible_radius: bool
     questions: list[str]
 
+    @model_validator(mode="after")
+    def check_extraction(self):
+        """Local semantic checks keep the provider's strict schema portable."""
+        if self.country:
+            self.country = self.country.strip().lower()
+        if self.currency:
+            self.currency = self.currency.strip().upper()
+            if (
+                len(self.currency) != 3
+                or not self.currency.isascii()
+                or not self.currency.isalpha()
+            ):
+                raise ValueError("Expected ISO currency")
+        for v in (self.role, self.location, self.seniority, self.work_mode, *self.variants):
+            if v and (len(v) > 100 or any(ch in v for ch in "<>\n\r")):
+                raise ValueError("Invalid search term")
+        return self
+
 
 class Plan(Schema):
     titles: list[Short] = Field(min_length=1, max_length=4)
@@ -55,6 +73,7 @@ class Plan(Schema):
 
 
 class Query(Schema):
+    model_config = ConfigDict(strict=True)
     title: Short
     location: Short
     country: Short
@@ -139,6 +158,8 @@ class Recommendation(Schema):
     band: tuple[float, float] | None
     skills: list[str]
     action: str
+    emphasis: Literal["pay", "skills", "scope"]
+    fallback: bool
 
 
 class SkillMetric(Schema):
