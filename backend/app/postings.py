@@ -5,15 +5,47 @@ import math
 import re
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app.schemas import COUNTRIES, JobPosting
+
+_TRACKING_PARAMS = frozenset({"gh_src", "ashby_jid", "source", "lever-source", "ref"})
+_CORP_SUFFIX = re.compile(
+    r"[,.]?\s+\b(?:inc\.?|llc|ltd\.?|plc|corp\.?|gmbh|limited|technologies|labs)\b\.?$"
+)
 
 
 def text(value, limit=180):
     if not isinstance(value, str):
         return ""
     return " ".join(re.sub("<[^>]*>", " ", html.unescape(value)).split())[:limit]
+
+
+def condense_description(raw, limit=1500):
+    """Preserve requirements sections past verbose company-intro boilerplate."""
+    description = text(raw, 30000)
+    match = re.search(
+        r"\b(?:minimum qualifications|what you.ll bring|what we.re looking for|"
+        r"qualifications|what you.ll need|skills and experience|who you are)\b",
+        description,
+        re.I,
+    ) or re.search(r"\brequirements\b", description, re.I)
+    if match and match.start() > 400 and len(description) > limit:
+        description = description[:250] + " … " + description[max(250, match.start() - 180) :]
+    return description[:limit]
+
+
+def safe_url(value, https_only=False):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parts = urlsplit(value)
+        schemes = ("https",) if https_only else ("http", "https")
+        if parts.scheme not in schemes or not parts.hostname or parts.username:
+            return None
+        return value
+    except (TypeError, ValueError, AttributeError):
+        return None
 
 
 def money(value):
@@ -80,21 +112,37 @@ def fold(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
+def _canonical_url(raw_url: str | None):
+    if not raw_url:
+        return None
+    url = urlsplit(raw_url)
+    # Path-identified Adzuna redirects embed signatures/click tokens only in query params.
+    if "/land/ad/" in url.path:
+        return (url.hostname, url.path.rstrip("/"))
+    kept = [
+        (k, v)
+        for k, v in parse_qsl(url.query, keep_blank_values=False)
+        if not (k.lower().startswith("utm_") or k.lower() in _TRACKING_PARAMS)
+    ]
+    return urlunsplit((url.scheme, url.netloc, url.path.rstrip("/"), urlencode(kept), ""))
+
+
+def _employer_key(value: str) -> str:
+    cleaned = fold(value)
+    return _CORP_SUFFIX.sub("", cleaned).strip()
+
+
 def deduplicate(previous: dict[str, JobPosting], incoming: list[JobPosting]):
     """Prefer first observation. Text similarity alone would collapse template adverts."""
     jobs = {}
     urls = set()
     groups = {}
     for job in [*previous.values(), *incoming]:
-        url = urlsplit(job.url) if job.url else None
-        # Only strip tracking queries for path-identified Adzuna redirects.
-        canonical = (
-            (url.hostname, url.path.rstrip("/")) if url and "/land/ad/" in url.path else job.url
-        )
+        canonical = _canonical_url(job.url)
         if job.id in jobs or canonical and canonical in urls:
             continue
         if job.employer and job.location and len(job.description) >= 80:
-            group = tuple(map(fold, (job.employer, job.title, job.location)))
+            group = (_employer_key(job.employer), fold(job.title), fold(job.location))
             snippet = fold(job.description)
             seen = groups.setdefault(group, [])
             if any(SequenceMatcher(None, snippet, other).ratio() >= 0.96 for other in seen):

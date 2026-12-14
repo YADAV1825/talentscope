@@ -11,7 +11,7 @@ from app.agent.state import State
 from app.brief import build_brief, markdown, validate_evidence
 from app.metrics import calculate
 from app.postings import deduplicate, fold, normalize
-from app.schemas import COUNTRIES, Attempt, Exchange, Plan
+from app.schemas import COUNTRIES, Attempt, Exchange, JobPosting, Plan
 from app.tools import RunError, fetched_at
 
 
@@ -127,7 +127,7 @@ def build_graph(model, tool, checkpointer, store):
         for row in raw:
             try:
                 fresh.append(
-                    row if s["provider"] == "greenhouse" else normalize(row, query.country, now)
+                    row if isinstance(row, JobPosting) else normalize(row, query.country, now)
                 )
             except (ValueError, TypeError, AttributeError):
                 continue

@@ -9,7 +9,7 @@ from langgraph.store.memory import InMemoryStore
 
 from app.agent.graph import build_graph
 from app.config import Settings
-from app.greenhouse import in_scope, salary
+from app.greenhouse import in_scope, location_label, salary
 from app.runner import config
 from app.tools import RunError, make_tool
 from tests.doubles import TestAnalyst
@@ -112,12 +112,279 @@ def test_unavailable_source_is_not_zero_demand(monkeypatch, status):
 def test_location_and_pay_boundaries():
     assert in_scope("Austin, TX", "us", "Atlanta; Austin; Boston")
     assert in_scope("Texas", "us", "Dallas, TX")
+    assert in_scope("Bengaluru", "in", "Bangalore, Karnataka, India")
+    assert in_scope("NYC", "us", "New York, NY, United States")
+    assert not in_scope("Austin", "us", "Remote, United States")
+    assert in_scope("United States", "us", "Remote, United States")
     assert not in_scope("London", "gb", "London, Ontario, Canada")
     assert not in_scope("Austin", "us", "Austintown, Ohio")
+    assert (
+        location_label(
+            {
+                "location": {"name": "Hybrid"},
+                "offices": [{"name": "Austin, Texas"}],
+                "metadata": [{"name": "Job Posting Location", "value": ["London, UK"]}],
+            }
+        )
+        == "Hybrid; Austin, Texas; London, UK"
+    )
     pay = {"min_cents": 1500, "max_cents": 2050, "currency_type": "USD"}
     assert salary({"pay_input_ranges": [pay]}) == (15, 20.5, "USD", "unknown")
     assert salary({"pay_input_ranges": [pay | {"title": "Hourly rate"}]})[-1] == "hourly"
-    assert salary({"pay_input_ranges": [pay, pay]})[0] is None
+    # Identical duplicate pay_input_ranges dedup cleanly; competing ranges still reject.
+    base = pay | {"title": "Base salaries"}
+    assert salary({"pay_input_ranges": [base, base]}) == (15, 20.5, "USD", "annual")
+    assert salary({"pay_input_ranges": [pay, pay | {"min_cents": 1800}]})[0] is None
+    # Multi-component Base + Target Variable + OTE isolates Base without summing OTE.
+    elastic = [
+        {
+            "min_cents": 20000000,
+            "max_cents": 30000000,
+            "currency_type": "USD",
+            "title": "The typical starting salary range for this role is:",
+            "blurb": "Includes base salary.",
+        },
+        {
+            "min_cents": 10000000,
+            "max_cents": 15000000,
+            "currency_type": "USD",
+            "title": "The typical starting Target Variable range for this role is:",
+            "blurb": "",
+        },
+        {
+            "min_cents": 30000000,
+            "max_cents": 45000000,
+            "currency_type": "USD",
+            "title": "The typical starting On-Target Earnings (OTE) range for this role is:",
+            "blurb": "",
+        },
+    ]
+    assert salary({"pay_input_ranges": elastic}) == (200000, 300000, "USD", "annual")
+    # HTML pay-transparency block recovers explicit period when blurb is omitted.
+    html_job = {
+        "pay_input_ranges": [
+            {
+                "min_cents": 12000000,
+                "max_cents": 15000000,
+                "currency_type": "USD",
+                "title": "US Pay Range",
+                "blurb": "",
+            }
+        ],
+        "content": '&lt;div class="pay-transparency"&gt;&lt;p&gt;Base salaries are paid per year.&lt;/p&gt;&lt;/div&gt;',
+    }
+    assert salary(html_job) == (120000, 150000, "USD", "annual")
+
+
+def test_public_multi_ats_and_secondary_isolation(monkeypatch):
+    monkeypatch.setattr("app.greenhouse.BOARDS", ("fixture",))
+    monkeypatch.setattr("app.public_boards.ASHBY_BOARDS", (("ash", "Ash Co"), ("ashdown", "Down")))
+    monkeypatch.setattr("app.public_boards.LEVER_BOARDS", (("lev", "Lev Co"),))
+    monkeypatch.setattr("app.public_boards.SR_BOARDS", (("sr", "SR Co"),))
+    now_iso = (datetime.now(UTC) - timedelta(days=2)).isoformat()
+    now_ms = int((datetime.now(UTC) - timedelta(days=1)).timestamp() * 1000)
+
+    def handler(request):
+        host = request.url.host
+        path = request.url.path
+        if host == "boards-api.greenhouse.io":
+            if path.endswith("/jobs"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "jobs": [
+                            entry(1, 3, "Bengaluru, India")
+                            | {
+                                "metadata": [
+                                    {"name": "Job Posting Location", "value": ["Bengaluru, India"]}
+                                ]
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(
+                200,
+                json=entry(1, 3, "Bengaluru, India")
+                | {"content": "<p>Requirements: SQL Python</p>"},
+            )
+        if host == "api.ashbyhq.com":
+            if "ashdown" in path:
+                return httpx.Response(503)
+            return httpx.Response(
+                200,
+                json={
+                    "jobs": [
+                        {
+                            "id": "a1",
+                            "title": "Senior Data Analyst",
+                            "location": "Remote",
+                            "secondaryLocations": [{"location": "Bangalore, India"}],
+                            "publishedAt": now_iso,
+                            "jobUrl": "https://jobs.ashbyhq.com/ash/a1?utm_source=x",
+                            "descriptionPlain": "Strong SQL and dbt skills required for analytics pipelines across our enterprise teams.",
+                            "isListed": True,
+                            "compensation": {
+                                "compensationTiers": [
+                                    {
+                                        "title": "India - Bengaluru",
+                                        "components": [
+                                            {
+                                                "compensationType": "Salary",
+                                                "interval": "1 YEAR",
+                                                "currencyCode": "INR",
+                                                "minValue": 2400000,
+                                                "maxValue": 3200000,
+                                            }
+                                        ],
+                                    },
+                                    {
+                                        "title": "United States",
+                                        "components": [
+                                            {
+                                                "compensationType": "Salary",
+                                                "interval": "1 YEAR",
+                                                "currencyCode": "USD",
+                                                "minValue": 140000,
+                                                "maxValue": 180000,
+                                            }
+                                        ],
+                                    },
+                                ]
+                            },
+                        },
+                        {
+                            "id": "a2-dup-url",
+                            "title": "Senior Data Analyst",
+                            "location": "Bangalore, India",
+                            "secondaryLocations": [],
+                            "publishedAt": now_iso,
+                            "jobUrl": "https://jobs.ashbyhq.com/ash/a1",
+                            "descriptionPlain": "Different marketing tracking vs clean canonical URL collapses cleanly.",
+                            "isListed": True,
+                        },
+                    ]
+                },
+            )
+        if host == "api.lever.co":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": "l1",
+                        "text": "Data Analyst",
+                        "categories": {
+                            "location": "Bengaluru, India",
+                            "allLocations": ["Bengaluru, India"],
+                        },
+                        "createdAt": now_ms,
+                        "hostedUrl": "https://jobs.lever.co/lev/l1",
+                        "descriptionPlain": "SQL and experimentation analysis.",
+                    }
+                ],
+            )
+        if host == "api.smartrecruiters.com":
+            return httpx.Response(503)
+        return httpx.Response(404)
+
+    monkeypatch.setattr("app.tools.time.sleep", lambda *_: None)
+    settings = Settings(_env_file=None, jobs_provider="public", tokenharbour_api="test")
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        graph = build_graph(
+            TestAnalyst(), make_tool(settings, client), InMemorySaver(), InMemoryStore()
+        )
+        result = graph.invoke(
+            {"request": "Data Analyst, Bangalore", "owner": "test", "review_plan": False},
+            config("public-panel"),
+        )
+    b = result["brief"]
+    sources = {p.source for p in b.evidence.postings}
+    assert sources == {"Greenhouse", "Ashby", "Lever"}
+    # Tracking query duplicate a2-dup-url collapses with a1, leaving 3 unique postings.
+    assert len(b.evidence.postings) == 3
+    ash = next(p for p in b.evidence.postings if p.source == "Ashby")
+    assert ash.salary_min == 2400000 and ash.currency == "INR"
+    assert any("SmartRecruiters" in w for w in b.notes.warnings)
+    assert b.source.startswith("Public Employer Boards")
+
+
+def test_smartrecruiters_india_and_corporate_suffix_dedup(monkeypatch):
+    monkeypatch.setattr("app.greenhouse.BOARDS", ("fixture",))
+    monkeypatch.setattr("app.public_boards.ASHBY_BOARDS", (("ash", "Synthetic company PLC"),))
+    monkeypatch.setattr("app.public_boards.LEVER_BOARDS", ())
+    monkeypatch.setattr("app.public_boards.SR_BOARDS", (("sr", "SR Co"),))
+    now_iso = (datetime.now(UTC) - timedelta(days=2)).isoformat()
+    shared_desc = (
+        "Lead end-to-end analytics, build clean data models in dbt and SQL, "
+        "and partner closely with product and growth teams across regional hubs."
+    )
+
+    def handler(request):
+        host, path = request.url.host, request.url.path
+        if host == "boards-api.greenhouse.io":
+            if path.endswith("/jobs"):
+                return httpx.Response(200, json={"jobs": [entry(1, 2, "Bengaluru, India")]})
+            return httpx.Response(
+                200,
+                json=entry(1, 2, "Bengaluru, India")
+                | {"company_name": "Synthetic company Inc.", "content": shared_desc},
+            )
+        if host == "api.ashbyhq.com":
+            return httpx.Response(
+                200,
+                json={
+                    "jobs": [
+                        {
+                            "id": "dup-corp",
+                            "title": "Senior Data Analyst",
+                            "location": "Bengaluru, India",
+                            "secondaryLocations": [],
+                            "publishedAt": now_iso,
+                            "jobUrl": "https://jobs.ashbyhq.com/ash/dup-corp",
+                            "descriptionPlain": shared_desc,
+                            "isListed": True,
+                        }
+                    ]
+                },
+            )
+        if host == "api.smartrecruiters.com":
+            if path.endswith("/postings"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "content": [
+                            {
+                                "id": "sr1",
+                                "name": "Data Analyst",
+                                "company": {"name": "SR Co"},
+                                "location": {"fullLocation": "Bengaluru, Karnataka, India"},
+                                "releasedDate": now_iso,
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "id": "sr1",
+                    "postingUrl": "https://jobs.smartrecruiters.com/sr/sr1",
+                    "jobAd": {"sections": {"qualifications": {"text": "SQL Tableau required."}}},
+                },
+            )
+        return httpx.Response(404)
+
+    settings = Settings(_env_file=None, jobs_provider="public", tokenharbour_api="test")
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        graph = build_graph(
+            TestAnalyst(), make_tool(settings, client), InMemorySaver(), InMemoryStore()
+        )
+        result = graph.invoke(
+            {"request": "Data Analyst, Bangalore", "owner": "test", "review_plan": False},
+            config("sr-corp-dedup"),
+        )
+    b = result["brief"]
+    sources = {p.source for p in b.evidence.postings}
+    assert sources == {"Greenhouse", "SmartRecruiters"}
+    assert len(b.evidence.postings) == 2
 
 
 def test_detail_recheck_and_naive_deadline_not_partial(monkeypatch):

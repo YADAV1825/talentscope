@@ -80,7 +80,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         warnings.append(f"{failed} postings could not be analysed and are excluded.")
     if s["invalid"]:
         warnings.append("Malformed provider rows were excluded.")
-    public_boards = s["provider"] == "greenhouse"
+    public_boards = s["provider"] in ("greenhouse", "public")
     # A fixed employer panel can never establish whole-market coverage.
     limited = bool(warnings) or public_boards
     demand_grade = confidence(n, n / max(1, len(s["jobs"])), limited)
@@ -189,13 +189,21 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
     assumptions = [
         "The sample measures advertised demand, not candidate supply or time to hire.",
     ]
-    if public_boards:
+    if s["provider"] == "greenhouse":
         source = "Greenhouse Job Board API · https://developers.greenhouse.io/job-board.html"
         assumptions += [
             "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
             "Boards searched: " + ", ".join(s["boards"]) + ".",
             "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
             "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
+        ]
+    elif s["provider"] == "public":
+        source = "Public Employer Boards (Greenhouse, Ashby, Lever, SmartRecruiters)"
+        assumptions += [
+            "Selected public employer boards only across Greenhouse, Ashby, Lever, and SmartRecruiters. No matches does not mean no local jobs.",
+            "Boards searched: " + ", ".join(s["boards"]) + ".",
+            "Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+            "Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.",
         ]
     else:
         source = "The Adzuna API · https://www.adzuna.co.uk/"

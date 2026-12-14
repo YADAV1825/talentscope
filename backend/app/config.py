@@ -46,7 +46,7 @@ class Settings(BaseSettings):
         )
     )
     llm_api_key: SecretStr | None = None
-    jobs_provider: Literal["greenhouse", "adzuna"] = "greenhouse"
+    jobs_provider: Literal["public", "greenhouse", "adzuna"] = "greenhouse"
     adzuna_app_id: SecretStr | None = None
     adzuna_app_key: SecretStr | None = None
     guest_daily: int = Field(3, ge=1)

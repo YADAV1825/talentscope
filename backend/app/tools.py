@@ -11,6 +11,7 @@ from langchain_core.runnables import RunnableConfig
 
 from app.config import Settings
 from app.greenhouse import Greenhouse
+from app.public_boards import PublicMarketPanel
 from app.schemas import COUNTRIES, Query
 
 
@@ -49,11 +50,13 @@ def page(client, url, params, field="results"):
                 raise RunError("The jobs provider rejected this search.")
             else:
                 data = response.json()
-                if isinstance(data, dict):
-                    if field is None and data.get("id") is not None:
+                if field is None:
+                    if isinstance(data, list) or (
+                        isinstance(data, dict) and data.get("id") is not None
+                    ):
                         return data
-                    if isinstance(data.get(field), list):
-                        return data[field]
+                elif isinstance(data, dict) and isinstance(data.get(field), list):
+                    return data[field]
         except (httpx.TransportError, ValueError):
             pass
         if attempt < 2:
@@ -71,7 +74,11 @@ def make_tool(settings: Settings, client: httpx.Client):
             # Board failures are isolated; a complete outage must fail the run.
             return None
 
-    boards = Greenhouse(public_get)
+    boards = (
+        PublicMarketPanel(public_get)
+        if settings.jobs_provider == "public"
+        else Greenhouse(public_get)
+    )
 
     @tool(args_schema=Query)
     def search_jobs(
@@ -86,7 +93,7 @@ def make_tool(settings: Settings, client: httpx.Client):
         """Search posted jobs by an approved title, place, country, days and pages of 50. Radius 0 means place labels only."""
         if country not in COUNTRIES:
             raise RunError("Unsupported country.")
-        if settings.jobs_provider == "greenhouse":
+        if settings.jobs_provider in ("greenhouse", "public"):
             previous = config.get("configurable", {}).get("prior_titles", [])
             result = boards.search([title, *previous], location, country, days, pages * 50)
             if not result["boards"]:

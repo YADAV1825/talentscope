@@ -1,18 +1,18 @@
 """Public Greenhouse Job Board API. Only board tokens below can become request URLs."""
 
+import html
 import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlsplit
 
-from app.postings import fold, money, text
+from app.postings import condense_description, fold, money, safe_url, text
 from app.schemas import JobPosting
 
 ROOT = "https://boards-api.greenhouse.io/v1/boards"
-# This is a sampling frame, not a list of allowed roles. A board can change its
-# trading name; use the employer's current company_name from each published ad.
+# This is a verified public sampling frame across geographies and industries, not an
+# exhaustive job census. Trading names come from each published ad at fetch time.
 BOARDS = (
     "stripe",
     "purestorage",
@@ -38,27 +38,93 @@ BOARDS = (
     "cloudflare",
     "samsara",
     "elastic",
+    # Expanded verified UK, Europe, India, and US multi-sector Greenhouse boards.
+    "gocardless",
+    "wise",
+    "adyen",
+    "tide",
+    "canonical",
+    "datadog",
+    "twilio",
+    "coinbase",
+    "doordashusa",
+    "waymo",
+    "roblox",
+    "scaleai",
+    "brex",
+    "affirm",
+    "gusto",
+    "chime",
+    "carta",
+    "oscar",
+    "mavenclinic",
+    "flatironhealth",
+    "flexport",
+    "lyft",
+    "instacart",
+    "faire",
+    "reddit",
+    "pinterest",
+    "duolingo",
+    "coursera",
+    "discord",
+    "squarespace",
+    "grafanalabs",
+    "asana",
+    "dropbox",
+    "hubspotjobs",
+    "launchdarkly",
+    "airtable",
+    "klaviyo",
+    "vercel",
+    "ziprecruiter",
+    "mixpanel",
+    "cockroachlabs",
+    "planetscale",
+    "netlify",
+    "verkada",
+    "coreweave",
+    "lucidmotors",
+    "spacex",
+    "andurilindustries",
+    "clear",
+    "druva",
+    "graphcore",
+    "cleo",
+    "celonis",
+    "n26",
 )
 PLACES = {
     "bangalore": "bengaluru",
+    "bengaluru": "bengaluru",
     "bombay": "mumbai",
+    "mumbai": "mumbai",
     "gurgaon": "gurugram",
-    "nyc": "new york city",
+    "gurugram": "gurugram",
+    "calcutta": "kolkata",
+    "madras": "chennai",
+    "poona": "pune",
+    "nyc": "new york",
+    "new york city": "new york",
+    "sf": "san francisco",
     "san francisco bay area": "san francisco",
+    "bay area": "san francisco",
+    "washington dc": "washington",
     "tx": "texas",
+    "uk": "united kingdom",
 }
 COUNTRY_NAMES = {
-    "gb": ("united kingdom", "uk", "england", "scotland", "wales"),
-    "us": ("united states", "usa", "us"),
-    "in": ("india",),
+    "gb": ("united kingdom", "uk", "great britain", "england", "scotland", "wales"),
+    "us": ("united states", "united states of america", "usa", "us"),
+    "in": ("india", "bharat"),
     "ca": ("canada",),
     "au": ("australia",),
-    "de": ("germany",),
+    "de": ("germany", "deutschland"),
     "fr": ("france",),
     "sg": ("singapore",),
     "at": ("austria",),
     "be": ("belgium",),
-    "br": ("brazil",),
+    "br": ("brazil", "brasil"),
     "ch": ("switzerland",),
     "es": ("spain",),
     "it": ("italy",),
@@ -68,6 +134,48 @@ COUNTRY_NAMES = {
     "pl": ("poland",),
     "za": ("south africa",),
 }
+REGIONS = {
+    ("us", "texas"): {
+        "austin",
+        "houston",
+        "dallas",
+        "san antonio",
+        "fort worth",
+        "plano",
+        "irving",
+        "frisco",
+    },
+    ("us", "california"): {
+        "san francisco",
+        "san jose",
+        "palo alto",
+        "mountain view",
+        "sunnyvale",
+        "menlo park",
+        "oakland",
+        "los angeles",
+        "san diego",
+    },
+    ("us", "washington"): {"seattle", "bellevue", "redmond"},
+    ("us", "massachusetts"): {"boston", "cambridge", "somerville"},
+    ("in", "karnataka"): {"bengaluru", "mysuru"},
+    ("in", "maharashtra"): {"mumbai", "pune", "thane"},
+    ("in", "telangana"): {"hyderabad"},
+    ("gb", "england"): {"london", "manchester", "bristol", "cambridge", "oxford", "edinburgh"},
+}
+_ANNUAL_RE = re.compile(
+    r"\b(?:annual(?:ly)?|per\s+year|per\s+annum|yearly|base\s+salar(?:y|ies)|on-target\s+earnings|\bote\b)\b"
+)
+_BASE_TITLE_RE = re.compile(
+    r"\b(?:base\s+salar(?:y|ies)|starting\s+salary\s+range|annual\s+base)\b", re.I
+)
+_AUX_TITLE_RE = re.compile(
+    r"\b(?:target\s+variable|variable|bonus|commission|\bote\b|on-target\s+earnings|equity)\b",
+    re.I,
+)
+_PAY_HTML_RE = re.compile(
+    r'<div[^>]*class=["\'][^"\']*pay-transparency[^"\']*["\'][^>]*>(.*?)</div>', re.I | re.S
+)
 
 
 def place(value):
@@ -75,29 +183,73 @@ def place(value):
     return PLACES.get(name, name)
 
 
+def _country_tokens(label_parts):
+    return {code for code, names in COUNTRY_NAMES.items() if any(v in names for v in label_parts)}
+
+
 def in_scope(location, country, label):
     """Conservative text matching, not a claim to know coordinates or commute distance."""
     wanted = place(location.split(",")[0])
-    if not wanted:
+    if not wanted or not label:
         return False
+    country_aliases = COUNTRY_NAMES.get(country, ())
+    country_query = wanted in country_aliases
+    region_cities = REGIONS.get((country, wanted), set())
     for part in re.split(r"[;|/]", label):
-        parts = [place(v) for v in part.split(",")]
-        countries = {
-            code for code, names in COUNTRY_NAMES.items() if any(v in names for v in parts)
-        }
+        parts = [place(v) for v in part.split(",") if v.strip()]
+        if not parts:
+            continue
+        countries = _country_tokens(parts)
         if countries and country not in countries:
             continue
-        if wanted in COUNTRY_NAMES[country] and country in countries:
+        # Only count bare "Remote" or country-qualified labels when the query targets
+        # the whole country or explicitly asks for remote work.
+        if country_query and country in countries:
             return True
         if wanted in parts or re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", fold(part)):
+            if "remote" in fold(part) and not country_query and wanted != "remote":
+                # Keep "Remote - Austin, TX" valid (city named), reject generic countrywide "Remote"
+                # unless the city token itself appeared.
+                if wanted not in parts and not re.search(
+                    rf"(?<!\w){re.escape(wanted)}(?!\w)", fold(part)
+                ):
+                    continue
             return True
-        if (
-            country == "us"
-            and wanted == "texas"
-            and parts[0] in {"austin", "houston", "dallas", "san antonio", "fort worth", "plano"}
-        ):
+        if region_cities and parts[0] in region_cities:
             return True
     return False
+
+
+def location_label(row):
+    """Prefer specific office/metadata places when top-level location says only Hybrid or Distributed."""
+    labels = []
+    seen = set()
+
+    def add(raw):
+        cleaned = text(raw, 200)
+        key = fold(cleaned)
+        if cleaned and key not in seen:
+            seen.add(key)
+            labels.append(cleaned)
+
+    top = (row.get("location") or {}).get("name")
+    add(top)
+    for office in row.get("offices") or []:
+        if isinstance(office, dict):
+            add(office.get("name"))
+    for item in row.get("metadata") or []:
+        if not isinstance(item, dict):
+            continue
+        mname = fold(str(item.get("name") or ""))
+        if not any(k in mname for k in ("location", "place", "office", "city")):
+            continue
+        val = item.get("value")
+        if isinstance(val, list):
+            for entry in val:
+                add(entry)
+        elif isinstance(val, str):
+            add(val)
+    return "; ".join(labels)[:600]
 
 
 def terms(title):
@@ -117,65 +269,103 @@ def terms(title):
     }
 
 
+def _period_from_text(label):
+    if re.search(r"hourly|per hour|/hr\b", label):
+        return "hourly"
+    if re.search(r"monthly|per month|/mo\b", label):
+        return "monthly"
+    if _ANNUAL_RE.search(label):
+        return "annual"
+    return "unknown"
+
+
+def _pay_block_period(content):
+    if not isinstance(content, str) or "pay-transparency" not in content:
+        return "unknown"
+    decoded = html.unescape(content)
+    m = _PAY_HTML_RE.search(decoded)
+    if not m:
+        return "unknown"
+    return _period_from_text(fold(text(m.group(1), 1500)))
+
+
+def _select_range(ranges):
+    unique = []
+    seen = set()
+    for item in ranges:
+        if not isinstance(item, dict):
+            return None
+        sig = tuple(
+            sorted(
+                (k, str(item.get(k)))
+                for k in ("min_cents", "max_cents", "currency_type", "title", "blurb")
+            )
+        )
+        if sig not in seen:
+            seen.add(sig)
+            unique.append(item)
+    if len(unique) == 1:
+        return unique[0]
+    if len(unique) > 1:
+        base = [r for r in unique if _BASE_TITLE_RE.search(text(r.get("title")))]
+        aux = [r for r in unique if _AUX_TITLE_RE.search(text(r.get("title")))]
+        if len(base) == 1 and len(aux) == len(unique) - 1:
+            return base[0]
+    return None
+
+
 def salary(job):
     """Keep only an unambiguous structured range; never pool competing geographic tiers."""
     ranges = job.get("pay_input_ranges")
-    if not isinstance(ranges, list) or len(ranges) != 1 or not isinstance(ranges[0], dict):
+    if not isinstance(ranges, list) or not ranges:
         return None, None, "", "unknown"
-    pay = ranges[0]
+    pay = _select_range(ranges)
+    if not isinstance(pay, dict):
+        return None, None, "", "unknown"
     low, high = money(pay.get("min_cents")), money(pay.get("max_cents"))
     currency = str(pay.get("currency_type") or "").upper()
     if not low or not high or low > high or not re.fullmatch("[A-Z]{3}", currency):
         return None, None, "", "unknown"
     label = fold(text(pay.get("title")) + " " + text(pay.get("blurb"), 1500))
-    if re.search(r"hourly|per hour|/hr", label):
-        period = "hourly"
-    elif re.search(r"monthly|per month", label):
-        period = "monthly"
-    elif re.search(r"annual|per year|yearly|base salary", label):
-        period = "annual"
-    else:
-        period = "unknown"
+    period = _period_from_text(label)
+    if period == "unknown":
+        period = _pay_block_period(job.get("content"))
     return low / 100, high / 100, currency, period
 
 
 def posting(board, job, retrieved):
     low, high, currency, period = salary(job)
-    description = text(job.get("content"), 30000)
-    # Many employers begin with a company bio. Preserve the first requirements
-    # paragraph so our bounded prompt isn't occupied entirely by boilerplate.
-    match = re.search(
-        r"\b(?:minimum qualifications|what you.ll bring|what we.re looking for|"
-        r"qualifications|what you.ll need|skills and experience|who you are)\b",
-        description,
-        re.I,
-    ) or re.search(r"\brequirements\b", description, re.I)
-    if match and match.start() > 400 and len(description) > 1500:
-        description = description[:250] + " … " + description[max(250, match.start() - 180) :]
-    url = job.get("absolute_url")
-    if isinstance(url, str):
-        parts = urlsplit(url)
-        if parts.scheme != "https" or not parts.hostname or parts.username:
-            url = None
-    else:
-        url = None
+    description = condense_description(job.get("content"), 1500)
+    url = safe_url(job.get("absolute_url"), https_only=True)
     return JobPosting(
         id=f"greenhouse:{board}:{job['id']}",
         provider_id=str(job["id"]),
         source="Greenhouse",
         title=text(job["title"]),
         employer=text(job.get("company_name")) or None,
-        location=text(job["location"]["name"], 600),
+        location=location_label(job) or text((job.get("location") or {}).get("name"), 600),
         created=datetime.fromisoformat(job["first_published"]),
         retrieved=retrieved,
         url=url,
-        description=description[:1500],
+        description=description,
         salary_min=low,
         salary_max=high,
         currency=currency,
         period=period,
         estimated=False if low is not None else None,
     )
+
+
+def _compact_index_row(row):
+    return {
+        "id": row["id"],
+        "internal_job_id": row.get("internal_job_id", True),
+        "title": row["title"],
+        "first_published": row["first_published"],
+        "application_deadline": row.get("application_deadline"),
+        "location_label": location_label(row),
+        "updated_at": row.get("updated_at"),
+    }
 
 
 class Greenhouse:
@@ -187,6 +377,7 @@ class Greenhouse:
         self.board_expires = {}
         self.index = {}
         self.details = {}
+        self.detail_versions = {}
 
     def _board(self, board):
         rows = self.get(f"{ROOT}/{board}/jobs", {}, "jobs")
@@ -196,7 +387,16 @@ class Greenhouse:
             for r in rows
         ):
             return None
-        return rows
+        if rows is None:
+            return None
+        compact = []
+        for row in rows:
+            try:
+                if isinstance(row, dict) and isinstance(row.get("id"), int):
+                    compact.append(_compact_index_row(row))
+            except (KeyError, TypeError, AttributeError):
+                continue
+        return compact
 
     def _detail(self, key):
         board, ident = key
@@ -211,16 +411,26 @@ class Greenhouse:
         except (ValueError, TypeError, KeyError, AttributeError):
             return None
 
+    def _evict_stale_details(self, refreshed):
+        """Retain unchanged detail objects across 15m refreshes when updated_at matches."""
+        for board, rows in refreshed.items():
+            current = {row["id"]: row.get("updated_at") for row in rows} if rows is not None else {}
+            for key in [k for k in self.details if k[0] == board]:
+                ver = self.detail_versions.get(key)
+                new_ver = current.get(key[1])
+                if key[1] not in current or not (ver and new_ver and ver == new_ver):
+                    self.details.pop(key, None)
+                    self.detail_versions.pop(key, None)
+
     def search(self, titles, location, country, days, limit):
         # One refresh at a time across overlapping runs. The pool bounds fan-out,
         # including on a cold start. Detail responses are keyed by board AND post.
-        with self.lock, ThreadPoolExecutor(max_workers=4) as pool:
+        with self.lock, ThreadPoolExecutor(max_workers=12) as pool:
             now_mono = time.monotonic()
             stale = [b for b in BOARDS if now_mono >= self.board_expires.get(b, 0)]
             if stale:
-                if len(stale) == len(BOARDS):
-                    self.details.clear()
                 refreshed = dict(zip(stale, pool.map(self._board, stale), strict=True))
+                self._evict_stale_details(refreshed)
                 done_mono = time.monotonic()
                 all_failed = all(rows is None for rows in refreshed.values())
                 for b, rows in refreshed.items():
@@ -237,14 +447,13 @@ class Greenhouse:
             now = datetime.now(UTC)
             cutoff = now - timedelta(days=days)
             queries = [terms(t) or {fold(t)} for t in titles]
+            primary = queries[0]
             candidates = []
+            versions = {}
             for board in boards:
                 for row in self.index[board]:
                     try:
-                        if (
-                            not isinstance(row["id"], int)
-                            or row.get("internal_job_id", True) is None
-                        ):
+                        if row.get("internal_job_id", True) is None:
                             continue  # Prospect applications are not job openings.
                         date = datetime.fromisoformat(row["first_published"])
                         if not cutoff <= date <= now:
@@ -258,15 +467,20 @@ class Greenhouse:
                         tokens = terms(text(row["title"]))
                         if not any(q <= tokens for q in queries):
                             continue
-                        if in_scope(location, country, row["location"]["name"]):
-                            candidates.append((date, board, row["id"]))
+                        if in_scope(location, country, row["location_label"]):
+                            tier = 1 if primary <= tokens else 0
+                            candidates.append((tier, date, board, row["id"]))
+                            versions[(board, row["id"])] = row.get("updated_at")
                     except (KeyError, TypeError, ValueError, AttributeError):
                         continue
-            keys = [(board, ident) for _, board, ident in sorted(candidates, reverse=True)[:limit]]
+            keys = [
+                (board, ident) for _, _, board, ident in sorted(candidates, reverse=True)[:limit]
+            ]
             fresh = [key for key in keys if key not in self.details]
             for key, detail in zip(fresh, pool.map(self._detail, fresh), strict=True):
                 if detail:
                     self.details[key] = detail
+                    self.detail_versions[key] = versions.get(key)
             # A detail may have changed since the board index was fetched; only missing details are partial.
             results = [
                 self.details[k]

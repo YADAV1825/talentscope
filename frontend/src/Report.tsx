@@ -48,9 +48,17 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
     )
   const { demand: d, compensation: c, notes: n, outlook: o, recommendation: r } = b
   const greenhouse = b.source.startsWith('Greenhouse')
+  const publicBoards = greenhouse || b.source.startsWith('Public Employer Boards')
   const sourceUrl = greenhouse
     ? 'https://developers.greenhouse.io/job-board.html'
-    : 'https://www.adzuna.co.uk/'
+    : publicBoards
+      ? ''
+      : 'https://www.adzuna.co.uk/'
+  const sourceLabel = greenhouse
+    ? 'Selected employer boards via Greenhouse'
+    : publicBoards
+      ? b.source
+      : 'The Adzuna API'
   const amount = (x: number | null) => money(x, c.currency)
   const show = (id: string) => inspect(b.evidence.registry[id])
   const stats = [
@@ -107,9 +115,13 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
       </h1>
       <p className="meta">
         {date(b.generated)} ·{' '}
-        <a href={sourceUrl} target="_blank" rel="noreferrer">
-          {greenhouse ? 'Selected employer boards via Greenhouse' : 'The Adzuna API'}
-        </a>
+        {sourceUrl ? (
+          <a href={sourceUrl} target="_blank" rel="noreferrer">
+            {sourceLabel}
+          </a>
+        ) : (
+          <span>{sourceLabel}</span>
+        )}
       </p>
       <p className="lede">{b.summary.sentences.join(' ')}</p>
       <div className="outlook">
@@ -120,7 +132,7 @@ export function Report({ path, api, restart }: { path: string; api: Api; restart
         {o.reason}
       </div>
       <p className="meta">
-        {n.assumptions[0]} {greenhouse && n.assumptions[1]}
+        {n.assumptions[0]} {publicBoards && n.assumptions[1]}
       </p>
       <div className="stats">
         {stats.map(([label, value, id]) => (

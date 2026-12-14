@@ -22,6 +22,7 @@ def test_gateway_selection_and_key_isolation(tmp_path, monkeypatch):
     assert settings.llm_model == TOKEN_HARBOR_MODEL
     assert settings.model_key.get_secret_value() == "fixture-only"
     assert settings.configured and settings.jobs_provider == "greenhouse"
+    assert Settings(_env_file=file, jobs_provider="public").missing_credentials == []
     assert Settings(_env_file=file, jobs_provider="adzuna").missing_credentials == [
         "ADZUNA_APP_ID",
         "ADZUNA_APP_KEY",

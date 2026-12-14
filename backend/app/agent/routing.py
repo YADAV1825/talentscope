@@ -78,8 +78,8 @@ def policy(state: State):
     days = min(ceiling, plan.days * (1 + len(history)))
     # coverage() short-circuits at len(history) < 3, so index 0..2 is always in bounds.
     radius = 10 if not intent.flexible_radius else [10, 25, 50][len(history)]
-    if state.get("provider") == "greenhouse":
-        # The board publishes location labels, not coordinates.
+    if state.get("provider") in ("greenhouse", "public"):
+        # Public ATS boards publish place labels, not coordinate radii.
         radius = 0
     used = {
         fold(a.query.title) for a in history if a.query.days == days and a.query.radius == radius
