@@ -1,9 +1,10 @@
 """Multi-ATS public employer board adapters supplementing Greenhouse.
 
-Only vetted, unauthenticated public ATS endpoints are queried. Every secondary
-source fails open with a diagnostic warning so Greenhouse remains operational.
+Each adapter searches a configured list of public JSON endpoints. A failed
+board is missing evidence, not a successful search with no openings.
 """
 
+import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -58,6 +59,11 @@ SR_BOARDS = (
 )
 
 _INTERVAL_MAP = {
+    # Lever uses hyphenated units; Ashby uses e.g. "1 YEAR". Unsupported
+    # intervals such as bi-week-salary still count as disclosure, not quartiles.
+    "per-year-salary": "annual",
+    "per-hour-wage": "hourly",
+    "per-month-salary": "monthly",
     "1 year": "annual",
     "annual": "annual",
     "year": "annual",
@@ -68,6 +74,24 @@ _INTERVAL_MAP = {
     "month": "monthly",
     "monthly": "monthly",
 }
+
+
+def _refresh_indexes(panel, boards, pool):
+    """Ashby and Lever return complete ads in their indexes. Cache by board, not query.
+
+    The caller holds the adapter lock so overlapping runs share a single refresh.
+    Cool down individual outages briefly, but permit a retry after total failure.
+    """
+    now = time.monotonic()
+    stale = [b for b in boards if now >= panel.expires.get(b[0], 0)]
+    if stale:
+        refreshed = list(pool.map(panel._board, stale))
+        all_failed = all(rows is None for rows in refreshed)
+        for (slug, _), rows in zip(stale, refreshed, strict=True):
+            panel.index[slug] = rows
+            ttl = 0 if all_failed else (900 if rows is not None else 60)
+            panel.expires[slug] = time.monotonic() + ttl
+    return [slug for slug, _ in boards if panel.index.get(slug) is not None]
 
 
 def _join_unique(values, limit=600):
@@ -101,10 +125,11 @@ def _ashby_salary(row, location, country):
     for tier in tiers:
         if not isinstance(tier, dict):
             continue
+        components = tier.get("components")
+        if not isinstance(components, list):
+            continue
         sal = [
-            c
-            for c in (tier.get("components") or [])
-            if isinstance(c, dict) and c.get("compensationType") == "Salary"
+            c for c in components if isinstance(c, dict) and c.get("compensationType") == "Salary"
         ]
         if len(sal) != 1:
             continue
@@ -113,8 +138,9 @@ def _ashby_salary(row, location, country):
         currency = str(item.get("currencyCode") or "").upper()
         period = _INTERVAL_MAP.get(fold(str(item.get("interval") or "")), "unknown")
         if low and high and low <= high and len(currency) == 3 and currency.isalpha():
-            candidates.append((tier.get("title") or "", low, high, currency, period))
-    if len(candidates) == 1:
+            candidates.append((text(tier.get("title")), low, high, currency, period))
+    # A malformed neighbouring tier does not make the remaining tier global.
+    if len(tiers) == len(candidates) == 1:
         _, low, high, currency, period = candidates[0]
         return low, high, currency, period
     # Multiple pay zones: adopt a range only when one tier uniquely labels the searched place.
@@ -139,6 +165,7 @@ class AshbyPanel:
         rows = self.get(f"{ASHBY_ROOT}/{slug}", {"includeCompensation": "true"}, "jobs")
         if rows is None:
             return None
+        retrieved = datetime.now(UTC)
         kept = []
         for r in rows:
             if not isinstance(r, dict) or r.get("isListed") is False or not r.get("id"):
@@ -155,6 +182,7 @@ class AshbyPanel:
                     "title": text(r.get("title")),
                     "location": _join_unique(locs),
                     "publishedAt": r.get("publishedAt"),
+                    "retrieved": retrieved,
                     "jobUrl": r.get("jobUrl"),
                     "description": condense_description(
                         r.get("descriptionPlain") or r.get("descriptionHtml"), 1500
@@ -162,23 +190,11 @@ class AshbyPanel:
                     "compensation": r.get("compensation"),
                 }
             )
-        return kept
+        return kept if kept or not rows else None
 
     def search(self, titles, location, country, days, limit):
         with self.lock, ThreadPoolExecutor(max_workers=8) as pool:
-            now_mono = time.monotonic()
-            stale = [b for b in ASHBY_BOARDS if now_mono >= self.expires.get(b[0], 0)]
-            if stale:
-                refreshed = dict(
-                    zip([b[0] for b in stale], pool.map(self._board, stale), strict=True)
-                )
-                done = time.monotonic()
-                all_failed = all(rows is None for rows in refreshed.values())
-                for slug, rows in refreshed.items():
-                    self.index[slug] = rows
-                    ttl = 0 if all_failed else (900 if rows is not None else 60)
-                    self.expires[slug] = done + ttl
-            boards = [slug for slug, _ in ASHBY_BOARDS if self.index.get(slug) is not None]
+            boards = _refresh_indexes(self, ASHBY_BOARDS, pool)
             now = datetime.now(UTC)
             cutoff = now - timedelta(days=days)
             candidates = []
@@ -204,7 +220,7 @@ class AshbyPanel:
                             employer=row["employer"],
                             location=row["location"],
                             created=date,
-                            retrieved=now,
+                            retrieved=row["retrieved"],
                             url=safe_url(row["jobUrl"], https_only=True),
                             description=row["description"],
                             salary_min=low,
@@ -218,7 +234,9 @@ class AshbyPanel:
                         )
                     except (TypeError, ValueError, KeyError, AttributeError):
                         continue
-            results = [item[5] for item in sorted(candidates, reverse=True)[:limit]]
+            # Identical IDs and timestamps can repeat; never compare Pydantic objects on a tie.
+            candidates.sort(key=lambda item: item[:-1], reverse=True)
+            results = [item[-1] for item in candidates[:limit]]
             return {"results": results, "boards": [f"ashby:{b}" for b in boards]}
 
 
@@ -236,11 +254,14 @@ class LeverPanel:
         rows = self.get(f"{LEVER_ROOT}/{slug}", {"mode": "json"}, None)
         if not isinstance(rows, list):
             return None
+        retrieved = datetime.now(UTC)
         kept = []
         for r in rows:
             if not isinstance(r, dict) or not r.get("id"):
                 continue
             cats = r.get("categories") or {}
+            if not isinstance(cats, dict):
+                continue
             locs = list(cats.get("allLocations") or [])
             if cats.get("location"):
                 locs.insert(0, cats["location"])
@@ -251,6 +272,7 @@ class LeverPanel:
                     "title": text(r.get("text")),
                     "location": _join_unique(locs),
                     "createdAt": r.get("createdAt"),
+                    "retrieved": retrieved,
                     "hostedUrl": r.get("hostedUrl"),
                     "description": condense_description(
                         r.get("descriptionPlain") or r.get("description"), 1500
@@ -258,23 +280,11 @@ class LeverPanel:
                     "salaryRange": r.get("salaryRange"),
                 }
             )
-        return kept
+        return kept if kept or not rows else None
 
     def search(self, titles, location, country, days, limit):
         with self.lock, ThreadPoolExecutor(max_workers=4) as pool:
-            now_mono = time.monotonic()
-            stale = [b for b in LEVER_BOARDS if now_mono >= self.expires.get(b[0], 0)]
-            if stale:
-                refreshed = dict(
-                    zip([b[0] for b in stale], pool.map(self._board, stale), strict=True)
-                )
-                done = time.monotonic()
-                all_failed = all(rows is None for rows in refreshed.values())
-                for slug, rows in refreshed.items():
-                    self.index[slug] = rows
-                    ttl = 0 if all_failed else (900 if rows is not None else 60)
-                    self.expires[slug] = done + ttl
-            boards = [slug for slug, _ in LEVER_BOARDS if self.index.get(slug) is not None]
+            boards = _refresh_indexes(self, LEVER_BOARDS, pool)
             now = datetime.now(UTC)
             cutoff = now - timedelta(days=days)
             candidates = []
@@ -311,7 +321,7 @@ class LeverPanel:
                             employer=row["employer"],
                             location=row["location"],
                             created=date,
-                            retrieved=now,
+                            retrieved=row["retrieved"],
                             url=safe_url(row["hostedUrl"], https_only=True),
                             description=row["description"],
                             salary_min=low,
@@ -321,9 +331,17 @@ class LeverPanel:
                             estimated=False if low is not None else None,
                         )
                         candidates.append((tier, date, slug, row["id"], posting))
-                    except (TypeError, ValueError, KeyError, AttributeError):
+                    except (
+                        TypeError,
+                        ValueError,
+                        KeyError,
+                        AttributeError,
+                        OverflowError,
+                        OSError,
+                    ):
                         continue
-            results = [item[4] for item in sorted(candidates, reverse=True)[:limit]]
+            candidates.sort(key=lambda item: item[:-1], reverse=True)
+            results = [item[-1] for item in candidates[:limit]]
             return {"results": results, "boards": [f"lever:{b}" for b in boards]}
 
 
@@ -340,7 +358,8 @@ class SmartRecruitersPanel:
     def _board_country(self, item):
         slug, employer, country = item
         collected = []
-        # Cap at 3 pages (300 newest openings per country) so multi-country catalogs stay crisp.
+        # Limit each country index to 300 entries. A failed later page is not
+        # a complete index: drop this board and disclose it rather than cache a partial list.
         for page_idx in range(3):
             rows = self.get(
                 f"{SR_ROOT}/{slug}/postings",
@@ -348,7 +367,7 @@ class SmartRecruitersPanel:
                 "content",
             )
             if rows is None:
-                return collected if collected else None
+                return None
             for r in rows:
                 if not isinstance(r, dict) or not r.get("id"):
                     continue
@@ -374,7 +393,10 @@ class SmartRecruitersPanel:
         detail = self.get(f"{SR_ROOT}/{slug}/postings/{ident}", {}, None)
         if not isinstance(detail, dict) or str(detail.get("id") or "") != ident:
             return None
-        sections = (detail.get("jobAd") or {}).get("sections") or {}
+        ad = detail.get("jobAd")
+        sections = ad.get("sections") if isinstance(ad, dict) else None
+        if not isinstance(sections, dict):
+            return None
         prose = " ".join(
             str(sec.get("text") or "")
             for sec in sections.values()
@@ -383,6 +405,7 @@ class SmartRecruitersPanel:
         return {
             "url": safe_url(detail.get("postingUrl"), https_only=True),
             "description": condense_description(prose, 1500),
+            "retrieved": datetime.now(UTC),
         }
 
     def search(self, titles, location, country, days, limit):
@@ -400,6 +423,10 @@ class SmartRecruitersPanel:
                 done = time.monotonic()
                 all_failed = all(rows is None for rows in refreshed.values())
                 for slug, rows in refreshed.items():
+                    # No detail version field: retire this country's old snippets
+                    # with the index instead of retaining stale text indefinitely.
+                    for old in self.index.get((slug, country)) or []:
+                        self.details.pop((slug, old["id"]), None)
                     self.index[(slug, country)] = rows
                     ttl = 0 if all_failed else (900 if rows is not None else 60)
                     self.expires[(slug, country)] = done + ttl
@@ -423,7 +450,8 @@ class SmartRecruitersPanel:
                         candidates.append((tier, date, slug, row["id"], row))
                     except (TypeError, ValueError, KeyError, AttributeError):
                         continue
-            selected = sorted(candidates, reverse=True)[:limit]
+            candidates.sort(key=lambda item: item[:-1], reverse=True)
+            selected = candidates[:limit]
             need = [
                 (item[2], item[3]) for item in selected if (item[2], item[3]) not in self.details
             ]
@@ -432,7 +460,9 @@ class SmartRecruitersPanel:
                     self.details[key] = det
             results = []
             for _, date, slug, ident, row in selected:
-                det = self.details.get((slug, ident), {})
+                det = self.details.get((slug, ident))
+                if det is None:
+                    continue
                 results.append(
                     JobPosting(
                         id=f"smartrecruiters:{slug}:{ident}",
@@ -442,7 +472,7 @@ class SmartRecruitersPanel:
                         employer=row["employer"],
                         location=row["location"],
                         created=date,
-                        retrieved=now,
+                        retrieved=det["retrieved"],
                         url=det.get("url"),
                         description=det.get("description", ""),
                         salary_min=None,
@@ -452,55 +482,60 @@ class SmartRecruitersPanel:
                         estimated=None,
                     )
                 )
-            return {"results": results, "boards": [f"smartrecruiters:{b}" for b in boards]}
+            return {
+                "results": results,
+                "boards": [f"smartrecruiters:{b}" for b in boards],
+                "partial": len(results) < len(selected),
+            }
 
 
 class PublicMarketPanel:
     """Composite public employer panel keeping Greenhouse primary and secondary failures isolated."""
 
     def __init__(self, get):
-        self.greenhouse = Greenhouse(get)
-        self.ashby = AshbyPanel(get)
-        self.lever = LeverPanel(get)
-        self.smartrecruiters = SmartRecruitersPanel(get)
+        self.panels = {
+            "Greenhouse": Greenhouse(get),
+            "Ashby": AshbyPanel(get),
+            "Lever": LeverPanel(get),
+            "SmartRecruiters": SmartRecruitersPanel(get),
+        }
 
     def search(self, titles, location, country, days, limit):
+        results, boards, warnings = [], [], []
+        partial = False
+        # Greenhouse already names missing boards. Other providers qualify
+        # board tokens with a source prefix because slugs can overlap.
+        secondary = {"Ashby": ASHBY_BOARDS, "Lever": LEVER_BOARDS, "SmartRecruiters": SR_BOARDS}
         with ThreadPoolExecutor(max_workers=4) as pool:
-            gh_fut = pool.submit(self.greenhouse.search, titles, location, country, days, limit)
-            sec_futs = {
-                "Ashby": pool.submit(self.ashby.search, titles, location, country, days, limit),
-                "Lever": pool.submit(self.lever.search, titles, location, country, days, limit),
-                "SmartRecruiters": pool.submit(
-                    self.smartrecruiters.search, titles, location, country, days, limit
-                ),
+            futures = {
+                name: pool.submit(panel.search, titles, location, country, days, limit)
+                for name, panel in self.panels.items()
             }
-            try:
-                gh = gh_fut.result()
-            except Exception:
-                gh = {
-                    "results": [],
-                    "partial": True,
-                    "boards": [],
-                    "warnings": ["Primary Greenhouse boards temporarily unavailable."],
-                }
-            results = list(gh["results"])
-            boards = list(gh["boards"])
-            warnings = list(gh.get("warnings", []))
-            degraded = []
-            for name, fut in sec_futs.items():
+            for name, fut in futures.items():
                 try:
                     sub = fut.result()
-                    if not sub["boards"]:
-                        degraded.append(name)
-                    else:
-                        boards.extend(sub["boards"])
-                        results.extend(sub["results"])
-                except Exception:
-                    degraded.append(name)
-            if degraded:
-                warnings.append(
-                    "Secondary boards temporarily unavailable: " + ", ".join(degraded) + "."
-                )
+                except Exception as exc:
+                    # Isolate one provider's schema drift, without logging URLs or response bodies.
+                    logging.warning(
+                        "board_search_failed provider=%s type=%s", name, type(exc).__name__
+                    )
+                    warnings.append(f"{name} temporarily unavailable.")
+                    continue
+                boards.extend(sub["boards"])
+                results.extend(sub["results"])
+                warnings.extend(sub.get("warnings", []))
+                if name in secondary:
+                    missing = [
+                        slug
+                        for slug, _ in secondary[name]
+                        if f"{name.lower()}:{slug}" not in sub["boards"]
+                    ]
+                    if missing:
+                        warnings.append(f"Unavailable {name} boards: " + ", ".join(missing) + ".")
+                if sub.get("partial"):
+                    # Successful hits from a different source must not hide detail loss.
+                    partial = True
+                    warnings.append(f"Some {name} posting details could not be retrieved.")
         primary = terms(titles[0]) or {fold(titles[0])}
         results.sort(
             key=lambda j: (
@@ -515,7 +550,7 @@ class PublicMarketPanel:
         deduped = list(deduplicate({}, results).values())
         return {
             "results": deduped[:limit],
-            "partial": gh["partial"] and not deduped,
+            "partial": partial,
             "boards": boards,
             "warnings": warnings,
         }

@@ -11,8 +11,7 @@ from app.postings import condense_description, fold, money, safe_url, text
 from app.schemas import JobPosting
 
 ROOT = "https://boards-api.greenhouse.io/v1/boards"
-# This is a verified public sampling frame across geographies and industries, not an
-# exhaustive job census. Trading names come from each published ad at fetch time.
+# Configured boards, not a guarantee of availability. Trading names come from each ad.
 BOARDS = (
     "stripe",
     "purestorage",
@@ -38,7 +37,6 @@ BOARDS = (
     "cloudflare",
     "samsara",
     "elastic",
-    # Expanded verified UK, Europe, India, and US multi-sector Greenhouse boards.
     "gocardless",
     "wise",
     "adyen",
@@ -109,7 +107,6 @@ PLACES = {
     "sf": "san francisco",
     "san francisco bay area": "san francisco",
     "bay area": "san francisco",
-    "washington dc": "washington",
     "tx": "texas",
     "uk": "united kingdom",
 }
@@ -161,21 +158,20 @@ REGIONS = {
     ("in", "karnataka"): {"bengaluru", "mysuru"},
     ("in", "maharashtra"): {"mumbai", "pune", "thane"},
     ("in", "telangana"): {"hyderabad"},
-    ("gb", "england"): {"london", "manchester", "bristol", "cambridge", "oxford", "edinburgh"},
+    ("gb", "england"): {"london", "manchester", "bristol", "cambridge", "oxford"},
 }
-_ANNUAL_RE = re.compile(
-    r"\b(?:annual(?:ly)?|per\s+year|per\s+annum|yearly|base\s+salar(?:y|ies)|on-target\s+earnings|\bote\b)\b"
-)
+_ANNUAL_RE = re.compile(r"\b(?:annual(?:ly)?|per year|per annum|yearly)\b|/\s*(?:yr|year)\b")
 _BASE_TITLE_RE = re.compile(
     r"\b(?:base\s+salar(?:y|ies)|starting\s+salary\s+range|annual\s+base)\b", re.I
 )
 _AUX_TITLE_RE = re.compile(
-    r"\b(?:target\s+variable|variable|bonus|commission|\bote\b|on-target\s+earnings|equity)\b",
+    r"\b(?:variable|bonus|commission|ote|on[- ]target earnings|equity)\b",
     re.I,
 )
 _PAY_HTML_RE = re.compile(
     r'<div[^>]*class=["\'][^"\']*pay-transparency[^"\']*["\'][^>]*>(.*?)</div>', re.I | re.S
 )
+_DC = re.compile(r"\bwashington,?\s+d\.?c\b\.?", re.I)
 
 
 def place(value):
@@ -189,31 +185,27 @@ def _country_tokens(label_parts):
 
 def in_scope(location, country, label):
     """Conservative text matching, not a claim to know coordinates or commute distance."""
-    wanted = place(location.split(",")[0])
+    # Keep the district distinct from Washington state before splitting city qualifiers.
+    wanted = place(_DC.sub("washington dc", location).split(",")[0])
     if not wanted or not label:
         return False
     country_aliases = COUNTRY_NAMES.get(country, ())
-    country_query = wanted in country_aliases
+    country_query = wanted in country_aliases and wanted not in {"england", "scotland", "wales"}
     region_cities = REGIONS.get((country, wanted), set())
     for part in re.split(r"[;|/]", label):
+        part = _DC.sub("washington dc", part)
         parts = [place(v) for v in part.split(",") if v.strip()]
         if not parts:
             continue
         countries = _country_tokens(parts)
         if countries and country not in countries:
             continue
-        # Only count bare "Remote" or country-qualified labels when the query targets
-        # the whole country or explicitly asks for remote work.
         if country_query and country in countries:
             return True
+        if wanted == "washington" and "washington dc" in parts:
+            continue
+        # A city query requires a named place, even on a remote ad.
         if wanted in parts or re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", fold(part)):
-            if "remote" in fold(part) and not country_query and wanted != "remote":
-                # Keep "Remote - Austin, TX" valid (city named), reject generic countrywide "Remote"
-                # unless the city token itself appeared.
-                if wanted not in parts and not re.search(
-                    rf"(?<!\w){re.escape(wanted)}(?!\w)", fold(part)
-                ):
-                    continue
             return True
         if region_cities and parts[0] in region_cities:
             return True
@@ -269,24 +261,38 @@ def terms(title):
     }
 
 
-def _period_from_text(label):
-    if re.search(r"hourly|per hour|/hr\b", label):
-        return "hourly"
-    if re.search(r"monthly|per month|/mo\b", label):
-        return "monthly"
-    if _ANNUAL_RE.search(label):
+def _period_from_text(label, currency):
+    # Conflicting periods or explicit unsupported units must not become an annual
+    # observation just because the surrounding copy also mentions a base salary.
+    if re.search(
+        r"\b(?:weekly|biweekly|daily|per week|per day|per shift|per diem)\b|/(?:wk|day)\b", label
+    ):
+        return "unknown"
+    label = re.sub(r"\bannual (?:bonus|equity|commission|incentive)\b", "", label)
+    periods = [
+        unit
+        for unit, found in (
+            ("hourly", re.search(r"\b(?:hourly|per hour)\b|/\s*(?:hr|hour)\b", label)),
+            ("monthly", re.search(r"\b(?:monthly|per month)\b|/\s*(?:mo|month)\b", label)),
+            ("annual", _ANNUAL_RE.search(label)),
+        )
+        if found
+    ]
+    if periods:
+        return periods[0] if len(periods) == 1 else "unknown"
+    # US boards often label their range only "base salary". This is an explicit
+    # convention in the report, not a period supplied by the API.
+    if currency == "USD" and re.search(r"\bbase salar(?:y|ies)\b", label):
         return "annual"
     return "unknown"
 
 
-def _pay_block_period(content):
+def _pay_block_text(content):
     if not isinstance(content, str) or "pay-transparency" not in content:
-        return "unknown"
+        return ""
     decoded = html.unescape(content)
     m = _PAY_HTML_RE.search(decoded)
-    if not m:
-        return "unknown"
-    return _period_from_text(fold(text(m.group(1), 1500)))
+    return fold(text(m.group(1), 1500)) if m else ""
 
 
 def _select_range(ranges):
@@ -304,13 +310,13 @@ def _select_range(ranges):
         if sig not in seen:
             seen.add(sig)
             unique.append(item)
-    if len(unique) == 1:
-        return unique[0]
-    if len(unique) > 1:
-        base = [r for r in unique if _BASE_TITLE_RE.search(text(r.get("title")))]
-        aux = [r for r in unique if _AUX_TITLE_RE.search(text(r.get("title")))]
-        if len(base) == 1 and len(aux) == len(unique) - 1:
-            return base[0]
+    # An OTE or annual bonus can be a valid number without being base pay.
+    # In a component breakdown, isolate one named base; never add components.
+    candidates = [r for r in unique if not _AUX_TITLE_RE.search(text(r.get("title")))]
+    if len(candidates) == 1 and (
+        len(unique) == 1 or _BASE_TITLE_RE.search(text(candidates[0].get("title")))
+    ):
+        return candidates[0]
     return None
 
 
@@ -327,9 +333,10 @@ def salary(job):
     if not low or not high or low > high or not re.fullmatch("[A-Z]{3}", currency):
         return None, None, "", "unknown"
     label = fold(text(pay.get("title")) + " " + text(pay.get("blurb"), 1500))
-    period = _period_from_text(label)
-    if period == "unknown":
-        period = _pay_block_period(job.get("content"))
+    # Do not borrow a period from another compensation component's HTML block.
+    if len(ranges) == 1:
+        label += " " + _pay_block_text(job.get("content"))
+    period = _period_from_text(label, currency)
     return low / 100, high / 100, currency, period
 
 
@@ -343,7 +350,7 @@ def posting(board, job, retrieved):
         source="Greenhouse",
         title=text(job["title"]),
         employer=text(job.get("company_name")) or None,
-        location=location_label(job) or text((job.get("location") or {}).get("name"), 600),
+        location=location_label(job),
         created=datetime.fromisoformat(job["first_published"]),
         retrieved=retrieved,
         url=url,
@@ -401,7 +408,7 @@ class Greenhouse:
     def _detail(self, key):
         board, ident = key
         job = self.get(f"{ROOT}/{board}/jobs/{ident}", {"pay_transparency": "true"}, None)
-        if not job or job.get("id") != ident:
+        if not isinstance(job, dict) or job.get("id") != ident:
             return None
         try:
             detail = posting(board, job, datetime.now(UTC))

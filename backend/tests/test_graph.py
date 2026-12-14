@@ -1,3 +1,4 @@
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
@@ -6,8 +7,10 @@ from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 
 from app.agent.graph import build_graph
+from app.agent.state import merge_rows
 from app.brief import markdown, validate_evidence
 from app.config import Settings
+from app.persistence import checkpoint_serializer
 from app.schemas import MarketBrief
 from app.tools import RunError
 from tests.doubles import TestAnalyst, ad, search
@@ -16,7 +19,9 @@ from tests.doubles import TestAnalyst, ad, search
 def make(rows, review=False, request="Data Analyst, Bangalore"):
     model = TestAnalyst()
     settings = Settings(_env_file=None, adzuna_app_id="test", adzuna_app_key="test")
-    graph = build_graph(model, search(settings, rows), InMemorySaver(), InMemoryStore())
+    graph = build_graph(
+        model, search(settings, rows), InMemorySaver(serde=checkpoint_serializer()), InMemoryStore()
+    )
     start = {"request": request, "owner": "test", "review_plan": review}
     return graph, model, start, {"configurable": {"thread_id": str(uuid4())}, "max_concurrency": 3}
 
@@ -145,13 +150,13 @@ def test_p0_graph_and_brief_guards():
     assert "(1 observation)." in r1["markdown"]
 
     # approve_search_plan rejects days exceeding intent.max_days even outside HTTP validation.
-    g2, _, s2, c2 = make([ad(1)], review=True)
-    g2.model_config = None
-    # Directly test max_days enforcement via Analyst override:
+    g2, m2, s2, c2 = make([ad(1)], review=True)
+    original = m2.intent
+    m2.intent = lambda s: original(s).model_copy(update={"max_days": 14})
     pause = g2.invoke(s2, c2)["__interrupt__"][0].value
-    assert pause["max_days"] == 90
-    with pytest.raises(ValueError):
-        g2.invoke(Command(resume=pause["plan"] | {"days": 95}), c2)
+    assert pause["max_days"] == 14
+    with pytest.raises(ValueError, match="ceiling"):
+        g2.invoke(Command(resume=pause["plan"] | {"days": 15}), c2)
 
     # Round-1 unanswered carry-forward still validates other non-vague errors.
     from app.agent.routing import questions
@@ -184,3 +189,48 @@ def test_p0_graph_and_brief_guards():
     }
     q = questions(state["intent"], state)
     assert len(q) == 2 and "supported country" in q[1]
+
+
+def test_workers_overlap_and_reducer_rejects_conflicts():
+    # Three batches must actually run together; sequential Send execution would
+    # break the barrier. Ordinary count checks alone cannot prove concurrency.
+    graph, model, start, cfg = make([ad(i) for i in range(50)])
+    rendezvous = Barrier(3, timeout=5)
+    extract = model.extract
+
+    def simultaneous(data, validate):
+        rendezvous.wait()
+        return extract(data, validate)
+
+    model.extract = simultaneous
+    rows = graph.invoke(start, cfg)["rows"]
+    assert len(rows) == 50 and merge_rows(rows, rows) == rows
+    assert merge_rows({"b": None}, {"a": []}) == merge_rows({"a": []}, {"b": None})
+    with pytest.raises(ValueError, match="Conflicting"):
+        merge_rows(rows, {"adzuna:in:1": None})
+
+
+def test_failed_model_expansion_preserves_prior_results():
+    graph, model, start, cfg = make([ad(1)])
+    decide = model.decide
+
+    def unavailable(tool, policy, validate):
+        if policy["previous"]:
+            raise RunError("simulated outage")
+        return decide(tool, policy, validate)
+
+    model.decide = unavailable
+    brief = graph.invoke(start, cfg)["brief"]
+    assert brief.demand.relevant == 1 and len(brief.notes.attempts) == 1
+    assert any("interrupted" in warning for warning in brief.notes.warnings)
+
+
+def test_single_employer_and_degenerate_pay_are_not_market_bands():
+    for rows in (
+        [ad(i) | {"company": {"display_name": "One employer"}} for i in range(31)],
+        [ad(i) | {"salary_min": 90000, "salary_max": 110000} for i in range(31)],
+    ):
+        graph, _, start, cfg = make(rows)
+        b = graph.invoke(start, cfg)["brief"]
+        assert b.compensation.eligible == 31 and b.recommendation.band is None
+        assert next(i.confidence for i in b.insights if i.evidence_id == "median") == "Low"

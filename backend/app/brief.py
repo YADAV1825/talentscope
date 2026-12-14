@@ -4,6 +4,7 @@ import re
 
 from app.agent.state import State
 from app.metrics import calculate, disclosed
+from app.postings import fold
 from app.schemas import (
     Confidence,
     Evidence,
@@ -27,27 +28,36 @@ def confidence(count: int, coverage: float, incomplete: bool):
     return Confidence.medium
 
 
-def outlook(demand, limited):
-    """Demand pressure only. Sparse samples are not evidence of abundant talent."""
+def outlook(demand, limited, *, incomplete=False):
+    """Demand pressure only. Observed high volume is useful even in a partial
+    sample, but missing boards or one prolific employer can mimic low competition.
+    """
+    concentrated = bool(demand.employers and demand.employers[0].count * 2 > demand.relevant)
     if demand.relevant >= 50 and demand.employer_count >= 15 and demand.recent_7d >= 25:
         label, reason = (
             "Hard to fill",
-            "The sample combines many employers with high recent ad volume; budget for stronger competition.",
+            f"{demand.employer_count} employers and {demand.recent_7d} recent ads suggest strong advertising pressure.",
+        )
+    elif demand.relevant < 10 or demand.dated < 10 or not demand.employer_count:
+        label, reason = (
+            "Competitive",
+            "Evidence is too thin to infer hiring pressure; use a neutral planning assumption.",
+        )
+    elif incomplete or concentrated:
+        label, reason = (
+            "Competitive",
+            "One employer accounts for most matches; the sample cannot establish low competition."
+            if concentrated
+            else "Coverage is incomplete; use a neutral planning assumption rather than infer low competition.",
         )
     elif (
-        demand.relevant >= 10
-        and demand.employer_count in range(1, 5)
-        and demand.dated >= 10
+        demand.employer_count <= 4
+        and demand.dated == demand.relevant
         and demand.recent_7d / demand.dated < 0.25
     ):
         label, reason = (
             "Favourable",
             "Few named employers and little recent activity suggest lower advertising pressure.",
-        )
-    elif demand.relevant < 10 or not demand.employer_count:
-        label, reason = (
-            "Competitive",
-            "Evidence is too thin to infer hiring pressure; use a neutral planning assumption.",
         )
     else:
         label, reason = (
@@ -58,6 +68,8 @@ def outlook(demand, limited):
         label=label,
         reason=reason,
         provisional=limited
+        or incomplete
+        or concentrated
         or demand.relevant < 10
         or demand.dated < 10
         or not demand.employer_count,
@@ -74,7 +86,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
     warnings = list(s["warnings"])
     if n < s["plan"].target:
         warnings.append(
-            f"Below the target of {s['plan'].target} relevant postings after {len(s['attempts'])} search attempts."
+            f"Below the target of {s['plan'].target} relevant postings after {len(s['attempts'])} search attempt{'s' if len(s['attempts']) != 1 else ''}."
         )
     if failed:
         warnings.append(f"{failed} postings could not be analysed and are excluded.")
@@ -82,11 +94,22 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         warnings.append("Malformed provider rows were excluded.")
     public_boards = s["provider"] in ("greenhouse", "public")
     # A fixed employer panel can never establish whole-market coverage.
-    limited = bool(warnings) or public_boards
+    incomplete = bool(warnings)
+    limited = incomplete or public_boards
     demand_grade = confidence(n, n / max(1, len(s["jobs"])), limited)
     # Very wide interquartile spread suggests a mix of seniorities or pay units.
     inconsistent = c.p25 is not None and c.p75 > 2 * c.p25
-    pay_grade = confidence(c.eligible, c.eligible / max(1, n), limited or inconsistent)
+    pay_grade = confidence(c.eligible, c.eligible / max(1, n), limited)
+    # Do not turn one employer's repeated pay template into a market recommendation.
+    # Retain the observed quartiles even when a band would be misleading.
+    pay_ids = m.registry["median"].posting_ids
+    pay_employers = {fold(s["jobs"][k].employer) for k in pay_ids if s["jobs"][k].employer}
+    if c.eligible and len(pay_employers) < 2:
+        warnings.append("Comparable pay comes from fewer than two named employers.")
+        pay_grade = Confidence.low
+    if c.eligible and c.p25 == c.p75:
+        warnings.append("The middle 50% collapses to one value, not a usable pay range.")
+        pay_grade = Confidence.low
     if inconsistent:
         warnings.append(
             "Pay varies widely. Check seniority and salary units before setting a range."
@@ -103,13 +126,14 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
                 text=text, confidence=grade, support=m.registry[key].sample_size, evidence_id=key
             )
         )
+        return text
 
     insight(
         "demand",
         f"{n} distinct {'posting' if n == 1 else 'postings'} matched the hiring scope.",
         demand_grade,
     )
-    insight(
+    recency_text = insight(
         "recent",
         f"{d.recent_7d} of {d.dated} dated {'posting' if d.dated == 1 else 'postings'} appeared in the last seven days."
         if d.dated
@@ -119,14 +143,14 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
     )
     insight(
         "disclosure",
-        f"{c.disclosed} of {n} matching {'ad' if n == 1 else 'ads'} included non-estimated pay."
+        f"{c.disclosed} of {n} matching {'ad' if n == 1 else 'ads'} had usable non-estimated pay fields."
         if n
         else "No matching ads were available to check for pay.",
         confidence(c.disclosed, c.disclosed / max(1, n), limited),
     )
-    insight(
+    median_text = insight(
         "median",
-        f"Median annual pay was {c.currency} {c.median:,.2f}."
+        f"Median annualized midpoint: {c.currency} {c.median:,.2f} ({c.eligible} comparable {'ad' if c.eligible == 1 else 'ads'}, {pay_grade.value.lower()} confidence)."
         if c.median is not None
         else "No comparable annual pay was available.",
         pay_grade,
@@ -194,22 +218,25 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         assumptions += [
             "Selected Greenhouse employer boards only, weighted toward technology. No matches does not mean no local jobs.",
             "Boards searched: " + ", ".join(s["boards"]) + ".",
-            "First publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
-            "Only single structured pay ranges count. Multi-location pay may not be city-specific. Base salary is assumed annual unless hourly or monthly; unknown periods are excluded from quartiles.",
         ]
     elif s["provider"] == "public":
         source = "Public Employer Boards (Greenhouse, Ashby, Lever, SmartRecruiters)"
         assumptions += [
             "Selected public employer boards only across Greenhouse, Ashby, Lever, and SmartRecruiters. No matches does not mean no local jobs.",
             "Boards searched: " + ", ".join(s["boards"]) + ".",
-            "Publication date, newest first. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
-            "Only unambiguous employer-supplied salary ranges count; multi-zone pay without a location match is excluded.",
+            "SmartRecruiters is limited to three pages per board and country. Its adapter does not extract pay.",
         ]
     else:
         source = "The Adzuna API · https://www.adzuna.co.uk/"
         assumptions += [
             "Adzuna provides snippets; omitted skills and pay may exist in the full advertisement.",
             "Unlabelled Adzuna ranges are assumed annual in local currency.",
+        ]
+    if public_boards:
+        assumptions += [
+            "Current title terms first, then newest. Place labels, not distance. Expansions retain earlier titles. Skills use excerpts.",
+            "Disclosure covers usable structured fields, not every mention in prose. Multi-location ranges may not be city-specific.",
+            "Greenhouse USD base salary is assumed annual when no period is stated. Unknown or conflicting periods are excluded from quartiles.",
         ]
     assumptions += [
         "Hourly × 2,080; monthly × 12. No currency conversion.",
@@ -237,8 +264,8 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
         summary=Summary(
             sentences=[
                 f"For {titles[0]} in {s['plan'].location}, the sample contained {n} matching {'posting' if n == 1 else 'postings'} and {d.employer_count} named {'employer' if d.employer_count == 1 else 'employers'}.",
-                insights[3].text,
-                "Treat the findings as directional." if limited or n < 10 else insights[1].text,
+                median_text,
+                "Treat the findings as directional." if limited or n < 10 else recency_text,
             ]
         ),
         insights=insights,
@@ -253,7 +280,7 @@ def build_brief(s: State, model=None, *, selected: Synthesis | None = None) -> M
             emphasis=choice.emphasis,
             fallback=fallback,
         ),
-        outlook=outlook(d, limited or demand_grade == Confidence.low),
+        outlook=outlook(d, limited, incomplete=incomplete or demand_grade == Confidence.low),
         notes=notes,
         evidence=Evidence(
             registry=m.registry,

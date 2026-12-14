@@ -17,6 +17,9 @@ from app.schemas import (
 ALIASES = {
     "postgres": "PostgreSQL",
     "postgresql": "PostgreSQL",
+    "postgressql": "PostgreSQL",
+    "go": "Go",
+    "golang": "Go",
     "react.js": "React",
     "reactjs": "React",
     "react": "React",
@@ -89,9 +92,9 @@ def calculate(s: State) -> Metrics:
     salaries = {}
     for k in ids:
         job = s["jobs"][k]
-        if job.created:
+        if job.created and job.created <= min(s["started"], job.retrieved):
             dated.append(k)
-            if s["started"] - timedelta(days=7) <= job.created <= job.retrieved:
+            if s["started"] - timedelta(days=7) <= job.created:
                 recent.append(k)
         if job.employer:
             employer = fold(job.employer)
@@ -169,7 +172,7 @@ def calculate(s: State) -> Metrics:
             f"{key.capitalize()} · {s['currency']} / year",
             percentile(list(salaries.values()), p),
             list(salaries),
-            f"Annual midpoints, sorted and interpolated at (n−1) × {p}. No FX conversion.",
+            f"One annualized midpoint per eligible ad, interpolated at (n−1) × {p}. No FX conversion.",
         )
 
     pay = CompensationMetrics(

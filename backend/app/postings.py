@@ -1,4 +1,4 @@
-"""Adzuna boundary: keep only fields used by analysis or needed for an audit."""
+"""Shared posting cleanup and deduplication, plus normalization of optional Adzuna rows."""
 
 import html
 import math
@@ -9,10 +9,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app.schemas import COUNTRIES, JobPosting
 
-_TRACKING_PARAMS = frozenset({"gh_src", "ashby_jid", "source", "lever-source", "ref"})
-_CORP_SUFFIX = re.compile(
-    r"[,.]?\s+\b(?:inc\.?|llc|ltd\.?|plc|corp\.?|gmbh|limited|technologies|labs)\b\.?$"
-)
+# Preserve job identifiers such as ashby_jid: some career sites use one path for all ads.
+_TRACKING_PARAMS = frozenset({"gh_src", "source", "lever-source", "ref"})
+_CORP_SUFFIX = re.compile(r"[,.]?\s+\b(?:inc|llc|ltd|plc|corp|gmbh|limited)\b\.?$")
 
 
 def text(value, limit=180):
@@ -24,12 +23,17 @@ def text(value, limit=180):
 def condense_description(raw, limit=1500):
     """Preserve requirements sections past verbose company-intro boilerplate."""
     description = text(raw, 30000)
-    match = re.search(
-        r"\b(?:minimum qualifications|what you.ll bring|what we.re looking for|"
-        r"qualifications|what you.ll need|skills and experience|who you are)\b",
-        description,
-        re.I,
-    ) or re.search(r"\brequirements\b", description, re.I)
+    match = (
+        re.search(
+            r"\b(?:minimum qualifications|what you.ll bring|what we.re looking for|"
+            r"qualifications|what you.ll need|skills and experience|who you are|"
+            r"examples of desirable skills)\b",
+            description,
+            re.I,
+        )
+        or re.search(r"\brequirements\b", description, re.I)
+        or re.search(r"\b(?:what you.ll do|what you will do|about the role)\b", description, re.I)
+    )
     if match and match.start() > 400 and len(description) > limit:
         description = description[:250] + " … " + description[max(250, match.start() - 180) :]
     return description[:limit]
@@ -41,7 +45,7 @@ def safe_url(value, https_only=False):
     try:
         parts = urlsplit(value)
         schemes = ("https",) if https_only else ("http", "https")
-        if parts.scheme not in schemes or not parts.hostname or parts.username:
+        if parts.scheme not in schemes or not parts.hostname or parts.username is not None:
             return None
         return value
     except (TypeError, ValueError, AttributeError):
@@ -49,6 +53,9 @@ def safe_url(value, https_only=False):
 
 
 def money(value):
+    # Python treats bool as int, but JSON true isn't a one-dollar salary.
+    if isinstance(value, bool):
+        return None
     try:
         amount = float(value)
         return amount if math.isfinite(amount) and 0 < amount < 1e12 else None
@@ -68,13 +75,6 @@ def normalize(row: dict, country: str, now: datetime) -> JobPosting:
             date = None
     except (KeyError, TypeError, ValueError):
         date = None
-    url = row.get("redirect_url")
-    try:
-        parts = urlsplit(url or "")
-        if parts.scheme not in ("http", "https") or not parts.hostname or parts.username:
-            url = None
-    except (TypeError, ValueError, AttributeError):
-        url = None
     low, high = map(money, [row.get("salary_min"), row.get("salary_max")])
     # A malformed bound is different from a truly absent single-point bound.
     if (low is None and row.get("salary_min") is not None) or (
@@ -98,7 +98,7 @@ def normalize(row: dict, country: str, now: datetime) -> JobPosting:
         location=text((row.get("location") or {}).get("display_name")),
         created=date,
         retrieved=now.astimezone(UTC),
-        url=url,
+        url=safe_url(row.get("redirect_url")),
         description=text(row.get("description"), 1500),
         salary_min=low,
         salary_max=high,
@@ -124,7 +124,7 @@ def _canonical_url(raw_url: str | None):
         for k, v in parse_qsl(url.query, keep_blank_values=False)
         if not (k.lower().startswith("utm_") or k.lower() in _TRACKING_PARAMS)
     ]
-    return urlunsplit((url.scheme, url.netloc, url.path.rstrip("/"), urlencode(kept), ""))
+    return urlunsplit((url.scheme, url.netloc, url.path.rstrip("/"), urlencode(sorted(kept)), ""))
 
 
 def _employer_key(value: str) -> str:

@@ -2,7 +2,6 @@
 
 import random
 import time
-from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 import httpx
@@ -44,7 +43,7 @@ def page(client, url, params, field="results"):
             response = client.get(url, params=params, timeout=12)
             if response.status_code in (401, 403):
                 raise RunError("Job search credentials were rejected.")
-            if response.status_code == 429 or response.status_code >= 500:
+            if response.status_code in (408, 429) or response.status_code >= 500:
                 retry = response.headers.get("Retry-After")
             elif not response.is_success:
                 raise RunError("The jobs provider rejected this search.")
@@ -128,7 +127,3 @@ def make_tool(settings: Settings, client: httpx.Client):
 
     search_jobs.metadata = {"provider": settings.jobs_provider}
     return search_jobs
-
-
-def fetched_at():
-    return datetime.now(UTC)

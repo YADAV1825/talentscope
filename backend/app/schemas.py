@@ -115,6 +115,8 @@ class JobPosting(Schema):
 
 
 class Finding(Schema):
+    # A string "false" or a boolean index is malformed, not a classification.
+    model_config = ConfigDict(strict=True)
     index: int
     relevant: bool
     skills: list[str]

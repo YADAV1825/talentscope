@@ -10,6 +10,7 @@ from langgraph.store.memory import InMemoryStore
 from app.agent.graph import build_graph
 from app.config import Settings
 from app.greenhouse import in_scope, location_label, salary
+from app.public_boards import LeverPanel, PublicMarketPanel, _ashby_salary
 from app.runner import config
 from app.tools import RunError, make_tool
 from tests.doubles import TestAnalyst
@@ -118,6 +119,9 @@ def test_location_and_pay_boundaries():
     assert in_scope("United States", "us", "Remote, United States")
     assert not in_scope("London", "gb", "London, Ontario, Canada")
     assert not in_scope("Austin", "us", "Austintown, Ohio")
+    assert not in_scope("England", "gb", "Edinburgh, United Kingdom")
+    assert not in_scope("Washington DC", "us", "Seattle, WA")
+    assert in_scope("Washington, DC", "us", "Washington D.C., United States")
     assert (
         location_label(
             {
@@ -304,6 +308,7 @@ def test_public_multi_ats_and_secondary_isolation(monkeypatch):
     ash = next(p for p in b.evidence.postings if p.source == "Ashby")
     assert ash.salary_min == 2400000 and ash.currency == "INR"
     assert any("SmartRecruiters" in w for w in b.notes.warnings)
+    assert any("ashdown" in w for w in b.notes.warnings)
     assert b.source.startswith("Public Employer Boards")
 
 
@@ -445,3 +450,78 @@ def test_transient_board_failure_retries_after_cooldown(monkeypatch):
         )
     assert first["boards"] == ["ok"]
     assert second["boards"] == ["ok", "flaky"]
+
+
+def test_salary_components_and_market_specific_units(monkeypatch):
+    def gh(title):
+        return salary(
+            {
+                "pay_input_ranges": [
+                    dict(title=title, min_cents=2000, max_cents=3000, currency_type="USD")
+                ]
+            }
+        )
+
+    assert gh("Annual bonus")[0] is None and gh("On-target earnings (OTE)")[0] is None
+    assert gh("Weekly base salary")[-1] == gh("Annual or hourly rate")[-1] == "unknown"
+    assert gh("Base salary per hour")[-1] == "hourly"
+    # Filtering an invalid local tier must not make the remaining foreign tier global.
+    tier = {
+        "title": "New York",
+        "components": [
+            dict(
+                compensationType="Salary",
+                minValue=100000,
+                maxValue=130000,
+                currencyCode="USD",
+                interval="1 YEAR",
+            )
+        ],
+    }
+    row = {"compensation": {"compensationTiers": [tier, {"title": "Austin", "components": []}]}}
+    assert _ashby_salary(row, "Austin", "us")[0] is None
+
+    monkeypatch.setattr("app.public_boards.LEVER_BOARDS", (("fixture", "Example"),))
+    rows = [
+        dict(
+            id=str(i),
+            text="Data Analyst",
+            categories={"location": "Austin"},
+            createdAt=int(datetime.now(UTC).timestamp() * 1000),
+            salaryRange=dict(min=20, max=30, currency="USD", interval=iv),
+        )
+        for i, iv in enumerate(["per-hour-wage", "per-year-salary", "bi-week-salary"])
+    ]
+    result = LeverPanel(lambda *_: rows).search(["Data Analyst"], "Austin", "us", 30, 50)
+    assert {p.provider_id: p.period for p in result["results"]} == {
+        "0": "hourly",
+        "1": "annual",
+        "2": "unknown",
+    }
+
+
+def test_composite_does_not_hide_missing_details(monkeypatch):
+    monkeypatch.setattr("app.greenhouse.BOARDS", ("fixture",))
+    monkeypatch.setattr("app.public_boards.ASHBY_BOARDS", ())
+    monkeypatch.setattr("app.public_boards.LEVER_BOARDS", ())
+    monkeypatch.setattr("app.public_boards.SR_BOARDS", (("fixture", "Example"),))
+
+    def get(url, params, field):
+        if field == "jobs":
+            return [entry(1, 1), entry(2, 1)]
+        if field == "content":
+            return [
+                dict(
+                    id="x",
+                    name="Data Analyst",
+                    location={"city": "Bangalore"},
+                    releasedDate=entry(1, 1)["first_published"],
+                )
+            ]
+        return entry(1, 1) if url.endswith("/jobs/1") else None
+
+    result = PublicMarketPanel(get).search(["Data Analyst"], "Bangalore", "in", 30, 50)
+    assert result["partial"] and [p.id for p in result["results"]] == ["greenhouse:fixture:1"]
+    assert all(
+        any(name in w for w in result["warnings"]) for name in ("Greenhouse", "SmartRecruiters")
+    )

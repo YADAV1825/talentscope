@@ -92,7 +92,13 @@ class Analyst:
 
     def structured(self, schema, prompt, data, validate=lambda value: value):
         runnable = self.llm.with_structured_output(schema, method="json_schema", strict=True)
-        return self.checked(lambda: validate(runnable.invoke(messages(prompt, data))))
+
+        def call():
+            # Some gateways represent a refusal as null. Keep it inside the
+            # two-attempt boundary rather than dereferencing it in a graph node.
+            return validate(schema.model_validate(runnable.invoke(messages(prompt, data))))
+
+        return self.checked(call)
 
     def intent(self, state):
         return self.structured(
@@ -106,7 +112,8 @@ class Analyst:
         )
 
     def decide(self, tool, policy, validate):
-        # Omit strict=True on bind_tools so Query's min/max and Short regex remain enforced.
+        # Provider support for strict tool constraints varies. Query and the
+        # current policy are authoritative, even if the provider accepts bad arguments.
         bound = self.llm.bind_tools([tool], tool_choice="required", parallel_tool_calls=False)
 
         def call():
@@ -116,7 +123,11 @@ class Analyst:
                     policy,
                 )
             )
-            if len(result.tool_calls) != 1 or result.tool_calls[0]["name"] != tool.name:
+            if (
+                result.invalid_tool_calls
+                or len(result.tool_calls) != 1
+                or result.tool_calls[0]["name"] != tool.name
+            ):
                 raise ValueError("Expected one search")
             return validate(Query.model_validate(result.tool_calls[0]["args"]))
 

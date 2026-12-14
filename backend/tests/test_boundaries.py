@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import openai
@@ -7,10 +7,12 @@ from langchain_core.messages import AIMessage
 
 from app.agent.graph import _skill_present
 from app.agent.model import Analyst
-from app.agent.routing import validate_query
+from app.agent.routing import batches, validate_query
+from app.brief import confidence, outlook
 from app.config import Settings
-from app.metrics import annual, percentile
+from app.metrics import annual, calculate, percentile
 from app.postings import deduplicate, fold, normalize
+from app.schemas import DemandMetrics, SkillMetric
 from app.tools import RunError, make_tool, page, retry_delay
 from tests.doubles import ad
 
@@ -129,6 +131,7 @@ def test_null_adzuna_defaults_and_skill_boundaries():
     assert _skill_present(".NET", fold("Backend ASP.NET Core APIs"))
     assert not _skill_present("SQL", fold("PostgreSQL database"))
     assert not _skill_present("R", fold("Financial reporting"))
+    assert not _skill_present("C", fold("C++ and C#"))
 
 
 def test_long_retry_after_and_non_retryable_4xx():
@@ -147,3 +150,72 @@ def test_long_retry_after_and_non_retryable_4xx():
     with pytest.raises(RunError):
         analyst.checked(bad_request)
     assert calls == 1
+
+
+def test_mixed_units_disclosure_aliases_and_recency():
+    """Synthetic hand-calculated distribution, deliberately including ineligible rows."""
+    now = datetime(2026, 10, 31, tzinfo=UTC)
+    # Comparable values sorted: 41,600; 60,000; 80,000; 100,000.
+    fields = [
+        dict(salary_min=18, salary_max=22, salary_period="hourly"),
+        dict(salary_min=4000, salary_max=6000, salary_period="monthly"),
+        dict(salary_min=80000, salary_max=None),
+        dict(salary_min=80000, salary_max=120000),
+        dict(currency="EUR"),
+        dict(salary_period="unknown"),
+        dict(salary_min=None, salary_max=None),
+        dict(salary_is_predicted="1"),
+        dict(salary_min=100, salary_max=50),
+        dict(salary_min=True),
+    ]
+    jobs = {}
+    for i, item in enumerate(fields):
+        job = normalize(
+            ad(i) | item | {"created": (now - timedelta(days=i + 7)).isoformat()}, "us", now
+        )
+        jobs[job.id] = job
+    rows = dict.fromkeys(jobs, [])
+    rows["adzuna:us:0"] = ["Go", "Golang", "PostgresSQL", "Postgres"]
+    rows["adzuna:us:1"] = ["Golang", "PostgreSQL"]
+    m = calculate(dict(jobs=jobs, rows=rows, currency="USD", started=now))
+    c = m.compensation
+    assert (c.p25, c.median, c.p75) == (55400, 70000, 85000)
+    assert (c.disclosed, c.disclosure_pct, c.eligible) == (6, 60, 4)
+    assert m.registry["median"].posting_ids == [f"adzuna:us:{i}" for i in range(4)]
+    assert m.registry["recent"].posting_ids == ["adzuna:us:0"]
+    assert [(s.name, s.count, s.percent) for s in m.skills] == [
+        ("Go", 2, 20),
+        ("PostgreSQL", 2, 20),
+    ]
+
+
+def test_confidence_and_pressure_boundaries():
+    assert confidence(4, 1, False) == confidence(25, 0.19, False) == "Low"
+    assert confidence(5, 0.2, False) == confidence(25, 0.5, True) == "Medium"
+    assert confidence(25, 0.5, False) == "High"
+    d = DemandMetrics(
+        relevant=20,
+        recent_7d=0,
+        dated=20,
+        employer_count=4,
+        employers=[SkillMetric(name="Fixture", count=5, percent=25, evidence_id="employer-0")],
+    )
+    assert outlook(d, False).label == "Favourable"
+    assert outlook(d, True, incomplete=True).label == "Competitive"
+    d.employers[0].count = 14
+    assert outlook(d, True).label == "Competitive"
+    d = DemandMetrics(relevant=50, dated=50, recent_7d=25, employer_count=15, employers=[])
+    assert outlook(d, True).label == "Hard to fill" and outlook(d, True).provisional
+
+
+def test_unicode_batch_limit_and_canonical_urls():
+    # Each item is only 1,500 characters but 6,000 bytes before JSON framing.
+    assert [len(b) for b in batches([{"description": "𐍈" * 1500}] * 5)] == [2, 2, 1]
+    urls = ["?ashby_jid=a&ref=email", "?ashby_jid=b", "?utm_source=jobs&ashby_jid=a"]
+    jobs = [
+        normalize(
+            ad(i) | {"redirect_url": "https://example.org/careers" + q}, "us", datetime.now(UTC)
+        )
+        for i, q in enumerate(urls)
+    ]
+    assert list(deduplicate({}, jobs)) == ["adzuna:us:0", "adzuna:us:1"]

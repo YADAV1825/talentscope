@@ -6,7 +6,7 @@ import re
 
 from langgraph.types import Send
 
-from app.agent.state import State
+from app.agent.state import SearchOptions, State
 from app.postings import fold
 from app.schemas import COUNTRIES, Intent, Query
 from app.tools import RunError
@@ -48,7 +48,7 @@ def questions(intent: Intent, state: State):
         result.append("Which specific role or specialism should we look for?")
     if vague(intent.location or "") or intent.country not in COUNTRIES:
         result.append("Which city and supported country should we search?")
-    elif fold(intent.location) == "texas" and not re.search(
+    elif fold(intent.location.split(",")[0]) in ("texas", "tx") and not re.search(
         r"statewide|whole state|all (?:of )?texas|across texas|entire state",
         state["request"] + " " + " ".join(e.answer for e in state["exchanges"]),
         re.I,
@@ -71,12 +71,12 @@ def clarity(state: State):
     return "clarify_user"
 
 
-def policy(state: State):
+def policy(state: State) -> SearchOptions:
     """One fetch per distinct search. Never widen an explicitly approved window."""
     plan, intent, history = state["plan"], state["intent"], state["attempts"]
     ceiling = plan.days if state["review_plan"] else intent.max_days or 90
     days = min(ceiling, plan.days * (1 + len(history)))
-    # coverage() short-circuits at len(history) < 3, so index 0..2 is always in bounds.
+    # coverage() only requests another policy while there are fewer than three searches.
     radius = 10 if not intent.flexible_radius else [10, 25, 50][len(history)]
     if state.get("provider") in ("greenhouse", "public"):
         # Public ATS boards publish place labels, not coordinate radii.
@@ -98,11 +98,12 @@ def policy(state: State):
             "pages": math.ceil(min(plan.target, 500 - sum(a.retrieved for a in history)) / 50),
         },
         "request": state["request"],
+        "answers": [e.answer for e in state["exchanges"]],
         "previous": [a.model_dump() for a in history],
     }
 
 
-def validate_query(query: Query, options):
+def validate_query(query: Query, options: SearchOptions):
     if (
         query.title not in options["allowed_titles"]
         or query.model_dump(exclude={"title"}) != options["fixed"]

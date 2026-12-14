@@ -12,7 +12,7 @@ from app.brief import build_brief, markdown, validate_evidence
 from app.metrics import calculate
 from app.postings import deduplicate, fold, normalize
 from app.schemas import COUNTRIES, Attempt, Exchange, JobPosting, Plan
-from app.tools import RunError, fetched_at
+from app.tools import RunError
 
 
 def _skill_present(term: str, snippet: str) -> bool:
@@ -22,6 +22,8 @@ def _skill_present(term: str, snippet: str) -> bool:
         return False
     prefix = r"(?<!\w)" if (folded[0].isalnum() or folded[0] == "_") else ""
     suffix = r"(?!\w)" if (folded[-1].isalnum() or folded[-1] == "_") else ""
+    if folded == "c":
+        suffix = r"(?![\w+#])"  # C++ and C# alone are not evidence for C.
     return bool(re.search(prefix + re.escape(folded) + suffix, snippet))
 
 
@@ -35,7 +37,6 @@ def build_graph(model, tool, checkpointer, store):
             store.put(namespace, "display", {"currency": s["currency"]})
         pref = store.get(namespace, "display")
         return {
-            "started": datetime.now(UTC),
             "provider": (tool.metadata or {})["provider"],
             "boards": [],
             "interrupted": False,
@@ -66,7 +67,7 @@ def build_graph(model, tool, checkpointer, store):
         i = s["intent"]
         titles = {fold(i.role): i.role}
         for v in i.variants:
-            if v.strip() and len(v) <= 100:
+            if v.strip():
                 titles.setdefault(fold(v), v)
         # The currency preference never triggers a speculative FX conversion.
         currency = i.currency or s["currency"] or COUNTRIES[i.country]
@@ -98,11 +99,27 @@ def build_graph(model, tool, checkpointer, store):
 
     def decide_tool_calls(s: State):
         options = s.get("options") or routing.policy(s)
-        query = model.decide(tool, options, lambda q: routing.validate_query(q, options))
-        return {"query": routing.validate_query(query, options)}
+        try:
+            query = model.decide(tool, options, lambda q: routing.validate_query(q, options))
+        except RunError:
+            # Never substitute a fabricated tool call. If an expansion cannot be
+            # planned, keep earlier evidence and don't log a search that never ran.
+            if not s["jobs"]:
+                raise
+            return {
+                "query": None,
+                "warnings": [
+                    *s["warnings"],
+                    "Search interrupted: the model could not select an expansion.",
+                ],
+            }
+        return {"query": query}
 
     def execute_job_tools(s: State):
         query = s["query"]
+        # A user can spend days at a pause. Anchor recency to the actual search,
+        # not the HTTP submission timestamp or a later export.
+        started = s["started"] if s["attempts"] else datetime.now(UTC)
         try:
             # A wider time window should also find older ads under earlier titles.
             # Only validated, already-executed queries enter this private tool context.
@@ -123,7 +140,7 @@ def build_graph(model, tool, checkpointer, store):
         remaining = 500 - sum(a.retrieved for a in s["attempts"])
         raw = result["results"][:remaining]
         fresh = []
-        now = fetched_at()
+        now = datetime.now(UTC)
         for row in raw:
             try:
                 fresh.append(
@@ -144,6 +161,7 @@ def build_graph(model, tool, checkpointer, store):
             )
         attempt = Attempt(query=query, change=change, retrieved=len(raw))
         return {
+            "started": started,
             "jobs": jobs,
             "fresh": [k for k in jobs if k not in s["jobs"]],
             "attempts": s["attempts"] + [attempt],
@@ -236,7 +254,11 @@ def build_graph(model, tool, checkpointer, store):
         ["approve_search_plan", "decide_tool_calls"],
     )
     graph.add_edge("approve_search_plan", "decide_tool_calls")
-    graph.add_edge("decide_tool_calls", "execute_job_tools")
+    graph.add_conditional_edges(
+        "decide_tool_calls",
+        lambda s: "execute_job_tools" if s["query"] else "calculate_market_metrics",
+        ["execute_job_tools", "calculate_market_metrics"],
+    )
     graph.add_conditional_edges(
         "execute_job_tools", routing.dispatch, ["analyse_batches", "assess_search_coverage"]
     )
