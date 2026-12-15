@@ -12,36 +12,25 @@ TalentScope uses a typed LangGraph `StateGraph` (`build_graph` in `backend/app/a
 
 ```mermaid
 flowchart TD
-    subgraph Phase1["1. Scope & Human Gates"]
-        direction LR
-        START(["START"]) --> INTAKE["intake_request\nStore currency preference"]
-        INTAKE --> CLARITY{"assess_clarity\nIntent + code guards"}
-        CLARITY -->|"Ambiguous, rounds under 2"| ASK["clarify_user\ninterrupt: 1-3 questions"]
-        ASK -->|"Command resume"| CLARITY
-        CLARITY -->|"Clear"| PLAN["generate_search_plan"]
-        PLAN -->|"review_plan = true"| APPROVE["approve_search_plan\ninterrupt for edits"]
-    end
-
-    subgraph Phase2["2. Bounded Search & Parallel Extraction"]
-        direction LR
-        DECIDE["decide_tool_calls\nBound search_jobs tool"] -->|"Validated Query"| EXEC["execute_job_tools\n109 public ATS endpoints"]
-        EXEC -->|"Fresh posting IDs"| BATCH["analyse_batches via Send\nUp to 20 ads per batch"]
-        EXEC -->|"No fresh IDs"| COV{"assess_search_coverage"}
-        BATCH --> COV
-        COV -->|"Shortfall, attempts under 3"| BROAD["broaden_search\nUpdate SearchOptions"] --> DECIDE
-    end
-
-    subgraph Phase3["3. Aggregation & Evidence Check"]
-        direction LR
-        METRICS["calculate_market_metrics\nPure Python stats + registry"] --> BRIEF["generate_structured_brief\nEditorial Synthesis or fallback"]
-        BRIEF --> VALIDATE["validate_and_render\nRecompute + build brief.md"]
-        VALIDATE --> ENDNODE(["END"])
-    end
-
+    START(["START"]) --> INTAKE["intake_request\nStore currency preference"]
+    INTAKE --> CLARITY{"assess_clarity\nIntent + code guards"}
+    CLARITY -->|"Ambiguous (rounds under 2)"| ASK["clarify_user\ninterrupt: 1-3 questions"]
+    ASK -->|"Command resume"| CLARITY
+    CLARITY -->|"Clear"| PLAN["generate_search_plan"]
+    PLAN -->|"review_plan = true"| APPROVE["approve_search_plan\ninterrupt for edits"]
+    APPROVE -->|"Command resume"| DECIDE["decide_tool_calls\nBound search_jobs tool"]
     PLAN -->|"review_plan = false"| DECIDE
-    APPROVE -->|"Command resume"| DECIDE
-    DECIDE -->|"Expand failed with prior hits"| METRICS
+    DECIDE -->|"Validated Query"| EXEC["execute_job_tools\n109 public ATS endpoints"]
+    EXEC -->|"Fresh posting IDs"| BATCH["analyse_batches via Send\nUp to 20 ads per batch"]
+    EXEC -->|"No fresh IDs"| COV{"assess_search_coverage\nCount relevant postings"}
+    BATCH --> COV
+    COV -->|"Shortfall (attempts under 3)"| BROAD["broaden_search\nUpdate SearchOptions"]
+    BROAD --> DECIDE
+    DECIDE -->|"Expand failed + prior hits"| METRICS["calculate_market_metrics\nPure Python stats + registry"]
     COV -->|"Target met or capped"| METRICS
+    METRICS --> BRIEF["generate_structured_brief\nEditorial Synthesis or fallback"]
+    BRIEF --> VALIDATE["validate_and_render\nRecompute + build brief.md"]
+    VALIDATE --> ENDNODE(["END"])
 ```
 
 ```mermaid
