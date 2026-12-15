@@ -1,17 +1,167 @@
+# TalentScope · Architecture & Engineering Write-Up
+
+Evidence-backed hiring market intelligence built on **LangGraph**, **FastAPI**, **PostgreSQL**, and public employer job APIs · [Live App](https://talentscope-three.vercel.app) · [Repository](https://github.com/YADAV1825/talentscope) · [Verified Samples](samples/)
+
+---
+
 ## Architecture
 
-I used a LangGraph `StateGraph` to make two decisions visible: do we understand the hire, and do we have enough relevant ads? I classify before checking coverage because 30 raw hits can include duplicates and unrelated jobs. Typed state keeps the request, answers, plan, attempts and postings. Parallel `Send` workers return findings by posting ID. A reducer merges them without counting a replay twice.
+TalentScope uses a typed LangGraph `StateGraph` (`build_graph` in `backend/app/agent/graph.py`) to expose two explicit control decisions: whether the hiring scope is specific enough to search (`assess_clarity`), and whether classified matches meet the target (`assess_search_coverage`). Postings are classified **before** checking coverage because raw job-board hits contain duplicates and unrelated roles that inflate naive counts.
 
-DeepSeek proposes title variants and calls a bound LangChain `search_jobs` tool. Python checks the arguments and allows at most two expansions. The model judges relevance, extracts skill terms and chooses among supported recommendations. Python counts each skill once per ad, calculates annual midpoint quartiles and attaches source IDs. JSON and Markdown come from one validated Pydantic brief.
+`State` (`TypedDict`) carries the request, clarification `exchanges`, approved `plan`, validated `query`, search `attempts`, and deduplicated `jobs`. Fresh posting IDs fan out through `Send("analyse_batches", ...)` in bounded batches (`<= 20` ads, `<= 18,000` UTF-8 bytes, `max_concurrency=3`). Its single shared reducer, `merge_rows`, sorts findings by posting ID and rejects conflicting replays. Model responsibilities are narrow and schema-locked: DeepSeek (`deepseek-v4.1-flash:free`) extracts `Intent`, selects one allowed title via a bound LangChain `@tool` (`search_jobs`), labels relevance/skills, and picks a grounded `Synthesis` action. Python owns tool-argument validation (`validate_query`), the 2-expansion / 500-row cap, deduplication, verbatim skill verification (`_skill_present`), per-ad skill voting, annual midpoint quartiles, `validate_evidence`, and rendering both JSON and Markdown from one `MarketBrief`.
+
+```mermaid
+flowchart LR
+    START(["START"]) --> INTAKE["1. intake_request\nRead or save Store currency"]
+    INTAKE --> CLARITY{"2. assess_clarity\nIntent + code guards"}
+    CLARITY -->|"Ambiguous, rounds under 2"| ASK["clarify_user\ninterrupt with 1-3 questions"]
+    ASK -->|"Command resume"| CLARITY
+    CLARITY -->|"Clear"| PLAN["3. generate_search_plan"]
+    PLAN -->|"review_plan = true"| APPROVE["approve_search_plan\ninterrupt for plan edits"]
+    PLAN -->|"review_plan = false"| DECIDE["4. decide_tool_calls\nBound search_jobs tool"]
+    APPROVE -->|"Command resume"| DECIDE
+    DECIDE -->|"Validated Query"| EXEC["execute_job_tools\n109 public ATS endpoints"]
+    EXEC -->|"Fresh posting IDs"| BATCH["5. analyse_batches via Send\nParallel batch extraction"]
+    EXEC -->|"No fresh IDs"| COV{"6. assess_search_coverage"}
+    BATCH --> COV
+    COV -->|"Shortfall, attempts under 3,\nrows under 500, unused query"| BROAD["broaden_search\nRecompute policy"]
+    BROAD --> DECIDE
+    DECIDE -->|"Expansion planning failed\nwith prior results"| METRICS["7. calculate_market_metrics\nPure Python stats + registry"]
+    COV -->|"Target met or capped"| METRICS
+    METRICS --> BRIEF["generate_structured_brief\nEditorial Synthesis or fallback"]
+    BRIEF --> VALIDATE["validate_and_render\nRecompute + build brief.md"]
+    VALIDATE --> ENDNODE(["END"])
+```
+
+```mermaid
+flowchart LR
+    subgraph Model["Probabilistic / Untrusted Boundary"]
+        direction TB
+        M1["ATS JSON Feeds\nGreenhouse, Ashby, Lever, SmartRecruiters"]
+        M2["DeepSeek Strict JSON Schema\nIntent, Extraction, Synthesis"]
+        M3["Model Tool Proposal\nSingle title from allowed_titles"]
+    end
+
+    subgraph Kernel["Deterministic Python Kernel"]
+        direction TB
+        K1["Policy & Tool Guard\nvalidate_query checks exact fixed fields"]
+        K2["Deduplicate & Match Terms\nID, canonical URL, 0.96 snippet match,\nverbatim _skill_present"]
+        K3["Market Arithmetic & Registry\ncalculate: per-ad voting, annual midpoints,\ninclusive quartiles, confidence"]
+        K4["Evidence Verifier\nvalidate_evidence rebuilds MarketBrief\nfrom state before export"]
+    end
+
+    M1 --> K2
+    M3 --> K1
+    M2 --> K1
+    M2 --> K2
+    K1 --> K2 --> K3 --> K4
+    K4 --> OUT["Single Validated MarketBrief\nbrief.json + brief.md"]
+```
+
+---
 
 ## Human-in-the-loop
 
-For `Engineer, Texas`, the graph asks which discipline and which city or statewide scope. FastAPI checks the owner and current pause ID before passing `Command(resume=...)` on the same thread. PostgreSQL stores the checkpoint. The interrupted node runs again, so I keep model calls and preference writes outside it. Two unresolved rounds end with guidance. An optional second gate lets the recruiter edit the plan before searching.
+When a prompt is underspecified (such as `Engineer, Texas`), `assess_clarity` pairs model extraction with deterministic code guards (`VAGUE` answers, bare job families, unsupported countries, Texas without city/statewide scope, invalid day windows) and routes to `clarify_user`. That node calls `interrupt()` cleanly with up to three targeted questions. Because LangGraph re-executes the interrupted node from the top on resume, all LLM calls (`assess_clarity`) and long-term preference writes (`intake_request` to `PostgresStore`) live strictly **outside** `clarify_user` and the optional `approve_search_plan` gate.
+
+Every pause lives on the run's UUID `thread_id` in PostgreSQL (`PostgresSaver`) alongside a compact status projection in `talent.runs`. On submission, FastAPI (`Runner.resume`) verifies JWT/guest ownership (`404` otherwise), checks status and single-use `pause_id` (`409` on replay or stale tab), and stores `consumed_pause_id` before queuing `Command(resume=...)`. Two unresolved clarification rounds fail cleanly with actionable guidance instead of looping.
+
+```mermaid
+sequenceDiagram
+    participant UI as Browser SPA
+    participant API as FastAPI + Runner
+    participant DB as "PostgreSQL (talent.runs + PostgresSaver)"
+    participant LG as LangGraph Worker
+
+    UI->>API: POST /api/runs (Engineer, Texas)
+    API->>DB: Save status = running
+    API-->>UI: 202 Run ID (thread_id)
+    LG->>LG: assess_clarity -> clarify_user interrupt
+    LG->>DB: Persist checkpoint + pause_id P1
+    API->>DB: Save awaiting_clarification (pause_id P1)
+    Note over UI,DB: Browser reload re-fetches run state safely via P1
+    UI->>API: POST /api/runs/{id}/resume (pause_id P1, answers)
+    API->>DB: Check owner + P1, save consumed_pause_id = P1
+    API-->>UI: 202 status = running
+    Note over UI,API: Duplicate click with P1 returns 409 Conflict
+    API->>LG: Command resume on thread_id
+    LG->>DB: Reload checkpoint, merge answers, finish or gate P2
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> created
+    created --> running: Worker admitted
+    running --> awaiting_clarification: Ambiguous scope and rounds under 2
+    awaiting_clarification --> running: Valid owner, matching pause_id
+    running --> failed: 2 unresolved clarification rounds
+    running --> awaiting_approval: review_plan enabled
+    awaiting_approval --> running: Valid Plan edits within max_days
+    running --> completed: Brief verified by validate_evidence
+    running --> failed: Provider outage or restart recovery
+```
+
+---
 
 ## Failure modes
 
-The 109 configured public boards favour technology companies. In the Austin sample, Cloudflare accounted for 14 of 20 matches. All three comparable salaries came from identical MongoDB US ranges, treated as annual base pay. The USD 187,000 median describes those ads; I withheld a recommended band. Bangalore had no comparable pay. A small sample cannot establish talent supply. Short excerpts miss qualifications, and a term in an ad is not necessarily a requirement. An interrupted background run may fail rather than replay a paid call.
+**Data coverage and pay interpretation limits:** The `109` configured endpoints (`78` Greenhouse, `24` Ashby, `2` Lever, `5` SmartRecruiters) skew toward technology employers, so zero hits never prove absent local demand. In the live Austin sample (`Engineer, Texas` -> `Software Engineer, Austin, Texas, USA`), `Cloudflare` supplied `14` of `20` matches, and all three comparable US salaries came from identical `MongoDB` ranges (`USD 187,000.00` median); `build_brief` keeps the observed quartiles while dropping pay confidence to `Low` and withholding a recommended band whenever comparable employers are under two or `P25 == P75`. In the Bangalore sample (`Data Analyst, Bangalore`), all `4` matches lacked structured pay (`0.0%` disclosure). Furthermore, SmartRecruiters has no pay parser, unlabelled Greenhouse USD base pay defaults to annual, and 1,500-character excerpts miss qualifications while matched terms remain keyword sightings rather than mandatory requirements.
 
-## What I would improve with more time
+**Runtime resilience and recovery boundaries:** HTTP calls isolate board outages (`tools.page` bounds retries with a `15s` `Retry-After` cap; secondary ATS errors warn without breaking Greenhouse). Individual batch failures degrade to unanalysed, failed post-search expansion planning retains prior evidence, and bad editorial `Synthesis` falls back deterministically to the approved title and top skills. Single-writer advisory lock `884314108` heals transient Supavisor pooler disconnects via `_reacquire_lease`, failing closed (`503`) if contested. Because `Runner` dispatches graphs in an in-process thread pool, a process restart mid-flight reconciles paused or complete checkpoints if present, or marks the run `failed` instead of re-executing paid LLM calls.
 
-I would first ask recruiters to label relevance, duplicates and required skills for unseen roles. I would measure errors by occupation and geography before expanding the panel. To validate the outlook, I would compare its predictions with actual hiring outcomes. For multiple workers, I would replace in-process admission with durable job claims.
+```mermaid
+flowchart TD
+    DATA["Sampled Public Postings\n109 Tech-Weighted ATS Endpoints"] --> SKEW["Employer Skew\nAustin sample: Cloudflare 14 of 20 ads"]
+    DATA --> TEXT["1500-Char Excerpts\nKeywords matched, may be incidental"]
+    DATA --> PAYCHECK{"Comparable Pay\nGuards"}
+
+    SKEW --> PROV["Outlook marked Provisional\nConfidence capped at Medium"]
+    PAYCHECK -->|"0 usable fields\nBangalore sample: 0 of 4"| NOBAND1["Null quartiles, Band = None"]
+    PAYCHECK -->|"Fewer than 2 named employers\nAustin: MongoDB 3 ads only"| NOBAND2["Quartiles shown as Low confidence\nRecommended Band withheld"]
+    PAYCHECK -->|"P75 equals P25 or spread above 2x"| NOBAND2
+```
+
+```mermaid
+flowchart LR
+    F1["Secondary ATS Board Failure"] --> R1["Isolate board + emit warning\nKeep Greenhouse operational"]
+    F2["HTTP 429 / 5xx Transient Error"] --> R2["tools.page backoff up to 15s\nSeparate from 2-expansion budget"]
+    F3["Single Batch / Later Expand Error"] --> R3["Retain prior jobs/batches\nAbort only if total loss"]
+    F4["Editorial Synthesis Refusal"] --> R4["Deterministic fallback\nTop approved title + ranked skills"]
+    F5["Supavisor Socket Reset"] --> R5["_reacquire_lease lock 884314108\nHeals or fails closed 503"]
+    F6["Server Restart Mid-Run"] --> R6["Runner.recover checks PostgresSaver\nRecover pause/brief or mark failed"]
+```
+
+---
+
+## What's next
+
+Before widening board counts or exposing higher concurrency, I would validate accuracy with domain ground truth and eliminate single-instance execution constraints:
+
+1. **Recruiter-labelled benchmark:** Have recruiters score unseen roles/geographies on relevance, false duplicate collapses, and extracted skill precision before tuning thresholds or adding ATS boards.
+2. **Outcome calibration:** Compare heuristic `HiringOutlook` tiers (`Favourable`, `Competitive`, `Hard to fill`) against realized time-to-fill and applicant volume data.
+3. **Durable multi-worker execution:** Replace advisory lock `884314108`, startup-only pruning, and the single-process `ThreadPoolExecutor` (`--workers 1`) with PostgreSQL transactional job claims (`SKIP LOCKED`), a persistent command inbox for crash-proof pause resumes, and server-side rate limits resistant to guest-token rotation.
+4. **Broader market data:** Layer licensed non-tech job feeds and audited FX / explicit period metadata onto the same `MarketBrief` evidence contract.
+
+```mermaid
+flowchart LR
+    PROD["Unseen Production Searches"] --> LABEL["Recruiter Gold Labels\nRelevance, Dedup, Skills"]
+    LABEL --> AUDIT["Stratified Error Audit\nBy Occupation & Country"]
+    OUTCOME["Actual Time-to-Fill Data"] --> CAL["Calibrate Outlook\n& Confidence Cutoffs"]
+    AUDIT --> EXPAND["Targeted Non-Tech\nBoard Expansion"]
+    CAL --> EXPAND
+```
+
+```mermaid
+flowchart LR
+    subgraph Now["Current Single-Writer Topology"]
+        N1["Single Uvicorn Process"] --> N2["ThreadPoolExecutor (max 3)\n& In-Memory Repository Cache"]
+        N2 --> N3["Session Lock 884314108\nSupavisor Session Mode"]
+    end
+
+    subgraph Next["Target Scale-Out Topology"]
+        T1["Stateless API Replicas"] --> T2["Durable Run & Command Inbox\nPostgreSQL Tables"]
+        T2 --> T3["Worker Pool Claiming Jobs\nSKIP LOCKED + Checkpointer"]
+    end
+
+    Now -->|"Remove single-writer bottleneck"| Next
+```
