@@ -11,26 +11,37 @@ TalentScope uses a typed LangGraph `StateGraph` (`build_graph` in `backend/app/a
 `State` (`TypedDict`) carries the request, clarification `exchanges`, approved `plan`, validated `query`, search `attempts`, and deduplicated `jobs`. Fresh posting IDs fan out through `Send("analyse_batches", ...)` in bounded batches (`<= 20` ads, `<= 18,000` UTF-8 bytes, `max_concurrency=3`). Its single shared reducer, `merge_rows`, sorts findings by posting ID and rejects conflicting replays. Model responsibilities are narrow and schema-locked: DeepSeek (`deepseek-v4.1-flash:free`) extracts `Intent`, selects one allowed title via a bound LangChain `@tool` (`search_jobs`), labels relevance/skills, and picks a grounded `Synthesis` action. Python owns tool-argument validation (`validate_query`), the 2-expansion / 500-row cap, deduplication, verbatim skill verification (`_skill_present`), per-ad skill voting, annual midpoint quartiles, `validate_evidence`, and rendering both JSON and Markdown from one `MarketBrief`.
 
 ```mermaid
-flowchart LR
-    START(["START"]) --> INTAKE["1. intake_request\nRead or save Store currency"]
-    INTAKE --> CLARITY{"2. assess_clarity\nIntent + code guards"}
-    CLARITY -->|"Ambiguous, rounds under 2"| ASK["clarify_user\ninterrupt with 1-3 questions"]
-    ASK -->|"Command resume"| CLARITY
-    CLARITY -->|"Clear"| PLAN["3. generate_search_plan"]
-    PLAN -->|"review_plan = true"| APPROVE["approve_search_plan\ninterrupt for plan edits"]
-    PLAN -->|"review_plan = false"| DECIDE["4. decide_tool_calls\nBound search_jobs tool"]
+flowchart TD
+    subgraph Phase1["1. Scope & Human Gates"]
+        direction LR
+        START(["START"]) --> INTAKE["intake_request\nStore currency preference"]
+        INTAKE --> CLARITY{"assess_clarity\nIntent + code guards"}
+        CLARITY -->|"Ambiguous, rounds under 2"| ASK["clarify_user\ninterrupt: 1-3 questions"]
+        ASK -->|"Command resume"| CLARITY
+        CLARITY -->|"Clear"| PLAN["generate_search_plan"]
+        PLAN -->|"review_plan = true"| APPROVE["approve_search_plan\ninterrupt for edits"]
+    end
+
+    subgraph Phase2["2. Bounded Search & Parallel Extraction"]
+        direction LR
+        DECIDE["decide_tool_calls\nBound search_jobs tool"] -->|"Validated Query"| EXEC["execute_job_tools\n109 public ATS endpoints"]
+        EXEC -->|"Fresh posting IDs"| BATCH["analyse_batches via Send\nUp to 20 ads per batch"]
+        EXEC -->|"No fresh IDs"| COV{"assess_search_coverage"}
+        BATCH --> COV
+        COV -->|"Shortfall, attempts under 3"| BROAD["broaden_search\nUpdate SearchOptions"] --> DECIDE
+    end
+
+    subgraph Phase3["3. Aggregation & Evidence Check"]
+        direction LR
+        METRICS["calculate_market_metrics\nPure Python stats + registry"] --> BRIEF["generate_structured_brief\nEditorial Synthesis or fallback"]
+        BRIEF --> VALIDATE["validate_and_render\nRecompute + build brief.md"]
+        VALIDATE --> ENDNODE(["END"])
+    end
+
+    PLAN -->|"review_plan = false"| DECIDE
     APPROVE -->|"Command resume"| DECIDE
-    DECIDE -->|"Validated Query"| EXEC["execute_job_tools\n109 public ATS endpoints"]
-    EXEC -->|"Fresh posting IDs"| BATCH["5. analyse_batches via Send\nParallel batch extraction"]
-    EXEC -->|"No fresh IDs"| COV{"6. assess_search_coverage"}
-    BATCH --> COV
-    COV -->|"Shortfall, attempts under 3,\nrows under 500, unused query"| BROAD["broaden_search\nRecompute policy"]
-    BROAD --> DECIDE
-    DECIDE -->|"Expansion planning failed\nwith prior results"| METRICS["7. calculate_market_metrics\nPure Python stats + registry"]
+    DECIDE -->|"Expand failed with prior hits"| METRICS
     COV -->|"Target met or capped"| METRICS
-    METRICS --> BRIEF["generate_structured_brief\nEditorial Synthesis or fallback"]
-    BRIEF --> VALIDATE["validate_and_render\nRecompute + build brief.md"]
-    VALIDATE --> ENDNODE(["END"])
 ```
 
 ```mermaid
@@ -70,7 +81,7 @@ Every pause lives on the run's UUID `thread_id` in PostgreSQL (`PostgresSaver`) 
 sequenceDiagram
     participant UI as Browser SPA
     participant API as FastAPI + Runner
-    participant DB as "PostgreSQL (talent.runs + PostgresSaver)"
+    participant DB as PostgreSQL Runs & Checkpoints
     participant LG as LangGraph Worker
 
     UI->>API: POST /api/runs (Engineer, Texas)
@@ -90,15 +101,15 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
+    direction LR
     [*] --> created
-    created --> running: Worker admitted
-    running --> awaiting_clarification: Ambiguous scope and rounds under 2
-    awaiting_clarification --> running: Valid owner, matching pause_id
-    running --> failed: 2 unresolved clarification rounds
-    running --> awaiting_approval: review_plan enabled
-    awaiting_approval --> running: Valid Plan edits within max_days
-    running --> completed: Brief verified by validate_evidence
-    running --> failed: Provider outage or restart recovery
+    created --> running: Admitted
+    running --> awaiting_clarification: Needs scope (max 2 rounds)
+    awaiting_clarification --> running: Valid pause_id
+    running --> awaiting_approval: review_plan on
+    awaiting_approval --> running: Plan approved
+    running --> completed: Evidence verified
+    running --> failed: Error or restart
 ```
 
 ---
@@ -122,13 +133,20 @@ flowchart TD
 ```
 
 ```mermaid
-flowchart LR
-    F1["Secondary ATS Board Failure"] --> R1["Isolate board + emit warning\nKeep Greenhouse operational"]
-    F2["HTTP 429 / 5xx Transient Error"] --> R2["tools.page backoff up to 15s\nSeparate from 2-expansion budget"]
-    F3["Single Batch / Later Expand Error"] --> R3["Retain prior jobs/batches\nAbort only if total loss"]
-    F4["Editorial Synthesis Refusal"] --> R4["Deterministic fallback\nTop approved title + ranked skills"]
-    F5["Supavisor Socket Reset"] --> R5["_reacquire_lease lock 884314108\nHeals or fails closed 503"]
-    F6["Server Restart Mid-Run"] --> R6["Runner.recover checks PostgresSaver\nRecover pause/brief or mark failed"]
+flowchart TD
+    subgraph External["External API & Model Boundaries"]
+        direction TB
+        F1["Secondary ATS Failure\nAshby, Lever, SmartRecruiters"] --> R1["Warn + skip failed board\nGreenhouse stays live"]
+        F2["HTTP 429 or 5xx\nTransient outage"] --> R2["tools.page backoff <= 15s\nSeparate from search budget"]
+        F3["Batch or Expand Error\nAfter initial hits"] --> R3["Retain prior results\nAbort only on total loss"]
+        F4["Editorial Synthesis\nSchema error or refusal"] --> R4["Deterministic fallback\nTop title + top skills"]
+    end
+
+    subgraph Runtime["Database & Process Boundaries"]
+        direction TB
+        F5["Supavisor Socket Reset\nAdminShutdown disconnect"] --> R5["_reacquire_lease lock 884314108\nHeal or fail closed 503"]
+        F6["Process Restart Mid-Run\nBefore brief commit"] --> R6["Runner.recover checks PostgresSaver\nRecover pause/brief or mark failed"]
+    end
 ```
 
 ---
